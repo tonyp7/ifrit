@@ -4,6 +4,30 @@ All notable changes to Ifrit Timesheet Tracker are documented here. The format f
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project follows
 [semantic versioning](https://semver.org).
 
+## [Unreleased]
+
+### Upgrading
+
+**This release moves the database from PostgreSQL 18 to 19, and an existing installation has to move
+its data by hand before it starts.** The PostgreSQL 19 container cannot open a database written by 18:
+it exits at start-up and Ifrit does not come up. It stops before touching your old data, so a failed
+start does not harm your data, but you must not skip the steps:
+
+1. Take a dump and back up the uploaded files, as under Backups in
+   [Self-hosting](https://docs.ifrit.day/self-hosting/).
+2. Follow [Upgrading PostgreSQL](https://docs.ifrit.day/self-hosting/#upgrading-postgresql): remove
+   the old database volume (never `docker compose down -v`, which also deletes uploaded files), start
+   the new database alone, restore the dump, then start the stack.
+
+New installations are not affected. If you run your own PostgreSQL outside the compose stack, this
+change does not concern you.
+
+### Changed
+
+- **PostgreSQL 19** is the database in the compose file and the examples, and the version the
+  continuous-integration run tests against. The documentation says so throughout, and Self-hosting has
+  a new "Upgrading PostgreSQL" section.
+
 ## [2.5.1] - 20 Nov 2026
 
 ### Upgrading

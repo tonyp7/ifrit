@@ -15,7 +15,7 @@ port 5173 and forwards `/api` requests to the backend on port 8000.
 | [Git](https://git-scm.com) | To clone the repository. |
 | [uv](https://docs.astral.sh/uv/) | Runs the backend. It installs the Python version the backend needs (3.14 or later) by itself. |
 | [Node.js](https://nodejs.org) 26 and [pnpm](https://pnpm.io) | Builds and runs the frontend. |
-| PostgreSQL 18 | Either an instance you already have or a throwaway container, see below. |
+| PostgreSQL 19 | Either an instance you already have or a throwaway container, see below. |
 | `libmagic` | System library used to check the real type of uploaded files. On Debian and Ubuntu it is the `libmagic1` package, on macOS `brew install libmagic`. |
 | Liberation Sans fonts | Only needed for PDF export. On Debian and Ubuntu it is the `fonts-liberation` package. Without it, a PDF export fails with an error naming the missing package. |
 | Noto Sans CJK fonts | Optional, for Chinese, Japanese and Korean text in the PDF export. On Debian and Ubuntu it is the `fonts-noto-cjk` package. Without it the export still works, and those characters print as empty boxes. |
@@ -34,7 +34,7 @@ The backend needs a PostgreSQL database it can create tables in, and, to run the
 is allowed to create databases.
 
 The quickest way is the disposable container defined in `docker-compose.dev.yml`. It runs the
-standard `postgres:18` image with the user, password and database all set to `ifrit`, and publishes
+standard `postgres:19` image with the user, password and database all set to `ifrit`, and publishes
 it on `localhost:5432`:
 
 ```shell
@@ -44,6 +44,14 @@ docker compose -f docker-compose.dev.yml up -d
 !!! note
     `docker-compose.dev.yml` is only a database. It is not the application stack and is not meant
     for deployment; for that, see [Self-hosting](self-hosting.md).
+
+!!! note "Already have a development container on PostgreSQL 18?"
+    The 19 container will not start on a volume written by 18; it exits at start-up. The development
+    database is disposable, so the simplest way over is to delete the old volume and let Ifrit
+    recreate the schema: `docker compose -f docker-compose.dev.yml down -v`, then `up -d` again and
+    `uv run alembic upgrade head`. This deletes the data in it. To keep it, dump and restore as
+    described in [Upgrading PostgreSQL](self-hosting.md#upgrading-postgresql), using `-f
+    docker-compose.dev.yml` and the `ifrit` user and database.
 
 If you would rather use a PostgreSQL you already have, create an empty database and a role for
 Ifrit, and put its connection string in `DATABASE_URL` in the next step.

@@ -5,7 +5,7 @@ services:
 
 - **app**: one container with nginx serving the web interface and reverse-proxying the API to the
   application server.
-- **db**: a standard, unmodified PostgreSQL 18 container with a named volume (`ifrit-db`).
+- **db**: a standard, unmodified PostgreSQL 19 container with a named volume (`ifrit-db`).
 
 Uploaded files (the organization logo and project documents) live in a second named volume,
 `ifrit-storage`, mounted at `STORAGE_ROOT` inside the app container.
@@ -94,7 +94,8 @@ storage volume.
 ## Upgrading
 
 1. Read the [changelog](https://github.com/tonyp7/ifrit/blob/main/CHANGELOG.md) for the release you
-   are moving to.
+   are moving to. If it says the PostgreSQL version changes, follow
+   [Upgrading PostgreSQL](#upgrading-postgresql) instead of the steps below.
 2. **Take a backup** (above).
 3. Check out the new tag (or change the image tag) and run `docker compose up -d --build`.
 
@@ -118,6 +119,73 @@ backup.
   issuing an invoice is refused with a "PDF engine is not available" error.
 - **Time zone.** Set [`TZ`](configuration.md#time-zone) to your organization's time zone before you
   issue invoices: it decides the date on an invoice and the year, month and day in its number.
+
+## Upgrading PostgreSQL
+
+The database container runs one PostgreSQL major version, and a newer major cannot open a database
+written by an older one: the container exits at start-up and the application never comes up. A
+release that moves the `db` service to a new major version says so in the changelog, and for that
+release you move the data yourself, once. Releases that keep the same major version need none of this.
+The steps below are for moving from PostgreSQL 18 to 19.
+
+!!! warning
+    Never run `docker compose down -v` for this. `-v` deletes every named volume of the stack,
+    including `ifrit-storage`, which holds your uploaded files. Only the database volume is removed
+    below, by name.
+
+1. **Dump the database** while the stack still runs the old version, and check that the file is not
+   empty. This is the same dump as in [Backups](#backups), and it is also your way back.
+
+    ```shell
+    docker compose exec -T db sh -c 'pg_dump -U "$POSTGRES_USER" "$POSTGRES_DB"' > ifrit-backup.sql
+    ls -l ifrit-backup.sql
+    ```
+
+    Back up the uploaded files as well, as described under Backups.
+
+2. **Stop the stack** (without `-v`):
+
+    ```shell
+    docker compose down
+    ```
+
+3. **Remove the old database volume**, and only that one. Compose prefixes volume names with the
+   project name, so look for the one ending in `ifrit-db`:
+
+    ```shell
+    docker volume ls | grep 'ifrit-db$'
+    docker volume rm <name from the line above>
+    ```
+
+    Leave `ifrit-storage` alone.
+
+4. **Switch to the new version** (check out the new tag, or change the image to `postgres:19`) and
+   start only the database, so that the application does not start and create an empty schema before
+   your data is back:
+
+    ```shell
+    docker compose up -d db
+    ```
+
+    Wait until `docker compose ps` shows `db` as healthy.
+
+5. **Restore the dump** into the new database and check that your data is there:
+
+    ```shell
+    docker compose exec -T db sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -v ON_ERROR_STOP=1 -q' < ifrit-backup.sql > /dev/null
+    docker compose exec db sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "SELECT count(*) FROM users"'
+    ```
+
+    The restore stops at the first error instead of carrying on with a half-loaded database.
+
+6. **Start everything**:
+
+    ```shell
+    docker compose up -d
+    ```
+
+To go back to the old version, put the previous image tag back, remove the database volume as in step
+3, start `db` alone and restore the same dump into it.
 
 ## Security notes
 
