@@ -1,5 +1,5 @@
 # Production-shaped stack: the combined app image (nginx + static frontend +
-# FastAPI, see docker/Dockerfile) + a stock, unmodified PostgreSQL 18.
+# FastAPI, see docker/Dockerfile) + a stock, unmodified PostgreSQL 19.
 #
 # NOT the dev stack — see docker-compose.dev.yml for a disposable Postgres-only
 # container used when running the backend natively.
@@ -39,7 +39,7 @@ services:
         condition: service_healthy
 
   db:
-    image: postgres:18
+    image: postgres:19
     restart: unless-stopped
     environment:
       POSTGRES_USER: ${POSTGRES_USER:?}

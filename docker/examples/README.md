@@ -7,8 +7,8 @@ host `nginx.conf`.
 
 | Example | Containers | Reverse proxy | Use it when |
 |---|---|---|---|
-| [`local-docker-compose`](local-docker-compose/) | `app` (Ifrit) and `db` (PostgreSQL 18) | None: the app is published on `127.0.0.1:8081` over plain HTTP | You just want to try Ifrit on your own machine. Not for production. |
-| [`nginx-ifrit-database`](nginx-ifrit-database/) | `app` (Ifrit) and `db` (PostgreSQL 18) | Host nginx forwarding everything to the app on `127.0.0.1:8081` | You want the simplest production setup: Ifrit and its database, nothing else. |
+| [`local-docker-compose`](local-docker-compose/) | `app` (Ifrit) and `db` (PostgreSQL 19) | None: the app is published on `127.0.0.1:8081` over plain HTTP | You just want to try Ifrit on your own machine. Not for production. |
+| [`nginx-ifrit-database`](nginx-ifrit-database/) | `app` (Ifrit) and `db` (PostgreSQL 19) | Host nginx forwarding everything to the app on `127.0.0.1:8081` | You want the simplest production setup: Ifrit and its database, nothing else. |
 | [`nginx-ifrit-database-pgadmin`](nginx-ifrit-database-pgadmin/) | `app`, `db` and `pgadmin` (pgAdmin 4) | Host nginx forwarding `/pgadmin4/` to pgAdmin on `127.0.0.1:8082` and everything else to the app on `127.0.0.1:8081` | You also want a web interface to inspect and manage the database. |
 
 The two nginx examples are the same except for the pgAdmin sidecar: in the second one, the `pgadmin` service,

@@ -50,7 +50,7 @@ by an administrator, see [Settings you change in the application](#settings-you-
 
 ## Database
 
-The Compose stack runs a PostgreSQL 18 container named `db` and builds the application's connection
+The Compose stack runs a PostgreSQL 19 container named `db` and builds the application's connection
 string from the first three variables below.
 
 | Variable | Example | What it does |
