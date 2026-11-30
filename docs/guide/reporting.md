@@ -118,6 +118,9 @@ File names are built from the period and, when a single project or consultant is
 names: for example `august-2026_meridian-web-app_john-wayne.pdf`, or `2026-week-36.xlsx` with no
 filter.
 
+On an iPhone or iPad the file opens in the system share sheet instead of saving straight away: choose
+**Save to Files** to keep it under that name, or send it on from there.
+
 [![The Export menu with PDF, Excel, CSV and the Hours or Days choice](../static/img/timesheet/reporting-export-menu.png){ .media }](../static/img/timesheet/reporting-export-menu.png)
 
 [![The PDF report for September 2026 and the Armor Construction ERP Rollout project](../static/img/timesheet/reporting-pdf.png){ .media }](../static/img/timesheet/reporting-pdf.png)

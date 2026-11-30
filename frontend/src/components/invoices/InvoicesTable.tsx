@@ -433,7 +433,7 @@ export function InvoicesTable() {
   async function handleDownload(invoice: InvoiceListItem) {
     try {
       const { blob, filename } = await downloadInvoicePdf(invoice.id);
-      downloadBlob(blob, filename ?? `${invoice.number ?? "invoice"}.pdf`);
+      await downloadBlob(blob, filename ?? `${invoice.number ?? "invoice"}.pdf`);
     } catch (err) {
       setError(err instanceof ApiError ? err.message : t("Failed to download the PDF."));
     }

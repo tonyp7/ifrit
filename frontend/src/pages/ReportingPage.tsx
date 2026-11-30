@@ -187,7 +187,7 @@ export function ReportingPage() {
         mineOnly,
         unit,
       });
-      downloadBlob(blob, filename ?? `timesheet-report.${format}`);
+      await downloadBlob(blob, filename ?? `timesheet-report.${format}`);
     } catch (err) {
       toast.error(err instanceof ApiError ? err.message : t("Failed to export."));
     } finally {
