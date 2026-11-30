@@ -257,6 +257,9 @@ the template or the document name later does not alter it. **Download PDF**, on 
 the row menu of the list, gives you that file, named after the invoice number. A void invoice's
 PDF is the same file.
 
+On an iPhone or iPad, downloads open in the system share sheet; choose **Save to Files** to keep the
+file under its name.
+
 If the PDF cannot be made (the converter that makes PDFs is not installed or did not answer),
 issuing fails with a message, **nothing is issued** and no number is used, so you can try again
 later. Invoices issued before PDFs were kept have none, and show no download.

@@ -407,7 +407,7 @@ export function InvoiceFormPage() {
     setFormError(null);
     try {
       const { blob, filename } = await downloadInvoicePdf(invoiceId);
-      downloadBlob(blob, filename ?? `${detail?.number ?? "invoice"}.pdf`);
+      await downloadBlob(blob, filename ?? `${detail?.number ?? "invoice"}.pdf`);
     } catch (err) {
       setFormError(err instanceof ApiError ? err.message : t("Failed to download the PDF."));
     } finally {

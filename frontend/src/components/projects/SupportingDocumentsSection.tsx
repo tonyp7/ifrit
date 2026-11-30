@@ -120,7 +120,7 @@ export function SupportingDocumentsSection({
   async function handleDownload(file: ProjectFile) {
     try {
       const { blob } = await downloadProjectFile(file.file_id);
-      downloadBlob(blob, file.original_filename);
+      await downloadBlob(blob, file.original_filename);
     } catch (failure) {
       toast.error(messageOf(failure, t("Failed to download file.")));
     }

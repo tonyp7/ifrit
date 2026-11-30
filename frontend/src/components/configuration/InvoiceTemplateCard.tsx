@@ -133,7 +133,7 @@ export function InvoiceTemplateCard() {
     setDownloading(true);
     try {
       const { blob, filename } = await downloadTemplate();
-      downloadBlob(blob, filename ?? "invoice-template.odt");
+      await downloadBlob(blob, filename ?? "invoice-template.odt");
     } catch (failure) {
       toast.error(
         failure instanceof ApiError ? failure.message : t("Couldn't download the template."),
