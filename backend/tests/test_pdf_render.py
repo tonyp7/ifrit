@@ -108,6 +108,25 @@ async def test_a_forty_line_invoice_spans_several_pages() -> None:
 
 @pytest.mark.libreoffice
 @needs_libreoffice
+async def test_control_characters_pasted_into_an_invoice_still_render() -> None:
+    # A vertical tab (Word's soft return) and a NUL used to leave the document unreadable
+    # for LibreOffice, so such an invoice could be neither previewed nor issued.
+    invoice = _invoice(bill_to_name="Acme\x0bLtd\x00")
+    invoice.lines[0].description = "First\x0bsecond\x00 line"
+    data = build_template_data(
+        invoice,
+        minor_unit=2,
+        document_name="Invoice",
+        vendor_identifiers=[],
+        client_identifiers=[],
+        now=NOW,
+    )
+    pdf = await render_invoice_pdf(data)
+    assert pdf.startswith(b"%PDF")
+
+
+@pytest.mark.libreoffice
+@needs_libreoffice
 async def test_the_draft_mark_is_drawn_for_a_draft_only() -> None:
     draft = await render_invoice_pdf(_data())
     issued = await render_invoice_pdf(

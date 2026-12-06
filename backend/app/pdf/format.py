@@ -1,8 +1,13 @@
 """How an invoice PDF writes dates, amounts and quantities. English only: the application's
 own values are not translated."""
 
+import re
 from datetime import date, datetime
 from decimal import ROUND_HALF_UP, Decimal
+
+# Everything an XML 1.0 document cannot contain: the C0 controls except tab, line feed and
+# carriage return, the UTF-16 surrogate range, and the two non-characters U+FFFE and U+FFFF.
+_NOT_XML = re.compile("[\x00-\x08\x0b\x0c\x0e-\x1f\ud800-\udfff\ufffe\uffff]")
 
 _MONTHS = (
     "January",
@@ -75,3 +80,12 @@ def rate(value: Decimal) -> str:
 def iban_groups(value: str) -> str:
     stripped = value.replace(" ", "")
     return " ".join(stripped[i : i + 4] for i in range(0, len(stripped), 4))
+
+
+def xml_text(text: str) -> str:
+    """Text that is safe to write into the document's XML. A vertical tab is what Word writes
+    for a soft line break, so it becomes a line break rather than vanishing and joining two
+    words; a form feed becomes a space; any other character XML cannot carry is dropped.
+    Without this, one such character pasted into an invoice makes LibreOffice refuse the whole
+    document, so the invoice could not be previewed or issued."""
+    return _NOT_XML.sub("", text.replace("\x0b", "\n").replace("\x0c", " "))

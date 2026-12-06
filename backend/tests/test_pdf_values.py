@@ -1,13 +1,17 @@
+import io
+import zipfile
 from datetime import UTC, date, datetime
 from decimal import Decimal
 from typing import Any
+from xml.etree import ElementTree as ET
 
 import pytest
 
 from app.models.invoice import Invoice, InvoiceLine, InvoiceReference, InvoiceTax
 from app.models.project import Uom
 from app.pdf import format as fmt
-from app.pdf.odt import TemplateData
+from app.pdf.odt import TemplateData, fill_template
+from app.pdf.render import bundled_template
 from app.pdf.tokens import TOKENS
 from app.pdf.values import (
     NOT_ASSIGNED,
@@ -462,3 +466,51 @@ def test_net_45_prints_its_label_and_its_code() -> None:
     data = _data(_invoice(payment_terms="net_45"))
     assert data.values["payment_terms"] == "NET 45"
     assert data.values["payment_terms_code"] == "net_45"
+
+
+@pytest.mark.parametrize(
+    ("text", "expected"),
+    [
+        ("a\x0bb", "a\nb"),
+        ("a\x0cb", "a b"),
+        ("a\x00b\x08c\x1bd\x1fe", "abcde"),
+        ("a\ufffeb\uffffc", "abc"),
+        ("a\ud800b", "ab"),
+        ("tab\there\nnew\rline", "tab\there\nnew\rline"),
+        ("Zoë Müller 東京 \U0001f600 – €", "Zoë Müller 東京 \U0001f600 – €"),
+    ],
+)
+def test_xml_text_cleans_what_xml_cannot_carry(text: str, expected: str) -> None:
+    assert fmt.xml_text(text) == expected
+
+
+def test_control_characters_in_every_text_field_are_cleaned() -> None:
+    invoice = _invoice(
+        bill_to_name="Acme\x0bLtd\x00",
+        bill_from_line1="1 Road\x0cNorth",
+        payee_account_name="Pay\x1bee",
+    )
+    invoice.lines[0].description = "First\x0bsecond\x00 line"
+    invoice.taxes[0].label = "G\x08ST"
+    data = _data(invoice)
+    assert data.values["bill_to_name"] == "Acme\nLtd"
+    assert data.values["bill_from_line1"] == "1 Road North"
+    assert data.values["payee_account_name"] == "Payee"
+    assert data.lines.rows[0].description == "First\nsecond line"
+    assert data.lines.taxes[0].label == "GST (7 %)"
+    assert data.blocks["bill_from_address_lines"][0] == "1 Road North"
+
+
+def test_an_invoice_with_control_characters_fills_a_well_formed_document() -> None:
+    invoice = _invoice(bill_to_name="Acme\x0bLtd\x00")
+    invoice.lines[0].description = "First\x0bsecond\x00 line"
+    filled = fill_template(bundled_template(), _data(invoice))
+    with zipfile.ZipFile(io.BytesIO(filled)) as archive:
+        content = archive.read("content.xml")
+    root = ET.fromstring(content)
+    assert b"\x0b" not in content and b"\x00" not in content
+    line_break = "{urn:oasis:names:tc:opendocument:xmlns:text:1.0}line-break"
+    assert any(
+        element.tail and element.tail.startswith("second")
+        for element in root.iter(line_break)
+    )

@@ -268,4 +268,17 @@ def build_template_data(
         ],
         total=values["total"],
     )
-    return TemplateData(values=values, blocks=blocks, lines=lines)
+    # Every user-supplied string passes through here, whichever placeholder or table cell it
+    # ends up in, so a text field added later cannot skip the cleaning by being set elsewhere.
+    for row in lines.rows:
+        row.description = fmt.xml_text(row.description)
+    for tax_row in lines.taxes:
+        tax_row.label = fmt.xml_text(tax_row.label)
+    return TemplateData(
+        values={name: fmt.xml_text(value) for name, value in values.items()},
+        blocks={
+            name: [fmt.xml_text(item) for item in items]
+            for name, items in blocks.items()
+        },
+        lines=lines,
+    )
