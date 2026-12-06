@@ -132,7 +132,7 @@ browser exactly, including `https` and any port.
 
 ### `COOKIE_SECURE`
 
-The container itself serves plain HTTP on port 80 and expects TLS to be terminated in front of it,
+The container itself serves plain HTTP on port 8080 and expects TLS to be terminated in front of it,
 see [Reverse Proxy](reverse-proxy.md).
 
 | Value | Use it when |

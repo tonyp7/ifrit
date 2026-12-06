@@ -14,12 +14,10 @@
 #   by hand (`docker compose exec app python -m scripts.seed_admin`) — see
 #   .env.example. Auto-seeding a known bootstrap account on every fresh
 #   deployment felt like the wrong default to pick silently.
-# - uvicorn and the migration step both run as root inside this container
-#   (nginx's master process needs root to bind :80 either way; its workers
-#   already drop to www-data via docker/nginx.conf's `user` directive). Dropping
-#   uvicorn to a non-root user too (gosu/su-exec, or a dedicated USER + setuid)
-#   is a reasonable hardening follow-up, not done here to keep this first pass
-#   simple.
+# - Nothing that handles untrusted input runs as root: docker/entrypoint.sh starts as root only
+#   to repair the ownership of the storage volume, then drops to the `ifrit` user for good and
+#   runs migrations, uvicorn, nginx and LibreOffice as it. nginx listens on 8080 so that it
+#   needs neither root nor a capability to bind its port.
 
 # ---------------------------------------------------------------------------
 # Stage 1: frontend build — Vite SPA -> static dist/
@@ -105,11 +103,25 @@ COPY docker/nginx.conf /etc/nginx/nginx.conf
 COPY docker/entrypoint.sh /entrypoint.sh
 RUN chmod +x /entrypoint.sh
 
-EXPOSE 80
+# The unprivileged user everything runs as once the entrypoint has dropped root. Fixed ids, so a
+# bind-mounted storage folder can be chowned from the host without starting the container.
+# /app/storage is created owned by it: a new named volume copies that owner, so only volumes
+# written by an earlier, root-run version need the entrypoint's ownership repair. HOME is a
+# writable folder, because LibreOffice refuses to start without one. It is world-readable (and
+# holds nothing): `docker compose exec` runs as root without CAP_DAC_OVERRIDE, and a root that
+# cannot traverse HOME fails inside asyncpg while it looks for SSL files there.
+RUN groupadd --system --gid 10001 ifrit \
+    && useradd --system --uid 10001 --gid ifrit --home-dir /home/ifrit --create-home --shell /usr/sbin/nologin ifrit \
+    && chmod 755 /home/ifrit \
+    && mkdir -p /app/storage \
+    && chown ifrit:ifrit /app/storage
+ENV HOME=/home/ifrit
+
+EXPOSE 8080
 
 # /api/health is unauthenticated and already implemented (backend/app/main.py).
 # No curl/wget in this image; a stdlib check avoids adding either just for this.
 HEALTHCHECK --interval=30s --timeout=5s --start-period=15s --retries=3 \
-    CMD python3 -c "import urllib.request as u; u.urlopen('http://127.0.0.1/api/health', timeout=3)" || exit 1
+    CMD python3 -c "import urllib.request as u; u.urlopen('http://127.0.0.1:8080/api/health', timeout=3)" || exit 1
 
 ENTRYPOINT ["/entrypoint.sh"]
