@@ -4,11 +4,15 @@ All notable changes to Ifrit Timesheet Tracker are documented here. The format f
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project follows
 [semantic versioning](https://semver.org).
 
-## [Unreleased]
+## [3.0.0] - 6 Dec 2026
 
 ### Upgrading
 
-**This release moves the database from PostgreSQL 18 to 19, and an existing installation has to move
+Back up the database and the storage volume first, as with any upgrade. This release has **no
+database migration and no new setting**, but **two changes that need your action before you pull the
+new image**: the database moves to PostgreSQL 19, and the container now listens on port 8080.
+
+**1. The database moves from PostgreSQL 18 to 19, and an existing installation has to move
 its data by hand before it starts.** The PostgreSQL 19 container cannot open a database written by 18:
 it exits at start-up and Ifrit does not come up. It stops before touching your old data, so a failed
 start does not harm your data, but you must not skip the steps:
@@ -22,11 +26,42 @@ start does not harm your data, but you must not skip the steps:
 New installations are not affected. If you run your own PostgreSQL outside the compose stack, this
 change does not concern you.
 
+**2. The container listens on port 8080 instead of 80, and no longer runs as root.** Change the
+`app` service's port mapping so that it ends in `:8080` (for example `"127.0.0.1:8081:8080"`); the
+host side stays as it is, so your reverse proxy keeps pointing where it did. With the old mapping the
+site is unreachable until you change it, and anything else that calls the container directly, such as
+a health check of your own, must use 8080 too. Things you may notice:
+
+- **The first start repairs the ownership of the uploaded files once.** The application now runs as an
+  unprivileged user (uid 10001), so the container hands that user the storage volume and logs a
+  single line saying so. A folder on the host mounted in place of the volume is repaired the same way,
+  but it then belongs to uid 10001, so your own user needs `sudo` to read it.
+- **Starting the container as another user** (`user:` in the compose file) skips that repair. If the
+  storage folder is not usable, the container stops at start-up and prints the exact command that
+  fixes it.
+- **The example compose files add `no-new-privileges` and a short list of capabilities.** Copying
+  those lines into your own file is recommended and optional.
+
+The steps are in [Upgrading from 2.x to 3.0](https://docs.ifrit.day/self-hosting/#upgrading-from-2x-to-30).
+
 ### Changed
 
 - **PostgreSQL 19** is the database in the compose file and the examples, and the version the
   continuous-integration run tests against. The documentation says so throughout, and Self-hosting has
   a new "Upgrading PostgreSQL" section.
+- **The container runs as an unprivileged user on port 8080.** LibreOffice, which makes the invoice
+  PDFs, and the code that reads uploaded files no longer run as root, and `docker stop` now shuts the
+  application down cleanly: requests in flight finish before the container exits.
+- Dependency updates, including react-i18next 18 and Vite 8.4, plus new patch and minor releases of
+  the libraries behind the backend and the frontend.
+
+### Fixed
+
+- **File names on iOS.** PDFs from **Reporting**, invoices, the invoice template and project
+  **Supporting Documents** are saved under the name Ifrit chose (for example
+  `august-2026_jane-doe.pdf`) instead of a random one. On iOS they now open the share sheet, where you
+  pick Save to Files, Mail or AirDrop, and CSV exports there do the same, one tap more than before.
+  Desktop and Android browsers are unchanged.
 
 ## [2.5.1] - 20 Nov 2026
 
