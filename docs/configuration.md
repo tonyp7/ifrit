@@ -100,7 +100,10 @@ Generate it once and keep it private:
 openssl rand -hex 32
 ```
 
-That produces 64 characters, which is long enough for all three algorithms. Never reuse the value
+That produces 64 characters, which is long enough for all three algorithms. The application
+refuses to start if the key is shorter than the algorithm needs: 32 bytes for `HS256`, 48 for
+`HS384` and 64 for `HS512`. The placeholder in the example `.env` files is deliberately too short,
+so an unedited copy fails at startup instead of running with a publicly known key. Never reuse the value
 from another system, never commit it, and treat `.env` as a secret file.
 
 Changing the key signs every user out immediately, because existing sessions no longer verify.

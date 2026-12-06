@@ -5,7 +5,7 @@ from app.core.config import Settings
 
 _REQUIRED = {
     "DATABASE_URL": "postgresql+asyncpg://u:p@localhost/db",
-    "JWT_SECRET_KEY": "k",
+    "JWT_SECRET_KEY": "k" * 32,
     "JWT_ALGORITHM": "HS256",
     "ACCESS_TOKEN_EXPIRE_MINUTES": "15",
     "REFRESH_TOKEN_EXPIRE_MINUTES": "60",

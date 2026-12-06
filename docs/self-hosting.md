@@ -223,7 +223,8 @@ To go back to the old version, put the previous image tag back, remove the datab
 
 ## Security notes
 
-- Generate a strong `JWT_SECRET_KEY` and keep `.env` out of version control and out of backups you
+- Generate a strong `JWT_SECRET_KEY` (at least 32 bytes for `HS256`, 48 for `HS384`, 64 for
+  `HS512`; the application refuses to start with a shorter one) and keep `.env` out of version control and out of backups you
   share. Changing the key signs everyone out.
 - Change `SEED_ADMIN_PASSWORD` after the first sign-in, or remove it from `.env` once the bootstrap
   administrator exists (the application still requires the setting to be present, so replace it
