@@ -1,6 +1,9 @@
 # Builds the combined app image (docker/Dockerfile) and publishes it to GHCR.
 #
 # - Push to main (merged PR or direct commit): build and push `latest` + `sha-<7>`.
+# - Manual dispatch: republishes main only. From any other branch the build job is skipped, so
+#   an unreviewed build can never overwrite `latest` or leave a `sha-<7>` image that a release
+#   tag could later promote.
 # - Push of a v*.*.* tag (release): do NOT rebuild. Add the semver tags to the image
 #   already built from that commit ("build once, promote"), so the released image is
 #   byte-for-byte the one that ran from main. Tag a commit only after its main build
@@ -28,7 +31,7 @@ concurrency:
 
 jobs:
   build-and-push:
-    if: github.ref_type == 'branch'
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     permissions:
       contents: read
