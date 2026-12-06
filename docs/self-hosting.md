@@ -89,7 +89,9 @@ Back up both of these together:
    note that Compose prefixes volume names with the project name, check `docker volume ls`).
 
 To restore, recreate the stack, load the SQL dump into the database and put the files back into the
-storage volume.
+storage volume. The application does not run as root: after you extract the files, the next start of
+the container gives the application user the ownership of the volume by itself, so no manual
+`chown` is needed.
 
 ## Upgrading
 
@@ -119,6 +121,38 @@ backup.
   issuing an invoice is refused with a "PDF engine is not available" error.
 - **Time zone.** Set [`TZ`](configuration.md#time-zone) to your organization's time zone before you
   issue invoices: it decides the date on an invoice and the year, month and day in its number.
+
+### Upgrading from 2.x to 3.0
+
+3.0 stops running the application as root inside the container. This is a breaking change for how
+the container is published, so read this before pulling the new image:
+
+- **The container listens on port 8080, not 80.** Change the right-hand side of the port mapping of
+  the `app` service in your `docker-compose.yml` from `:80` to `:8080`, for example
+  `"127.0.0.1:8081:8080"`. The host side (`8081`, or `80` in the root `docker-compose.yml`) is
+  unchanged, so your reverse proxy keeps pointing where it did. If you keep the old mapping the
+  site is unreachable (connection refused) until you fix it. Anything else that talks to the
+  container directly, such as a health check of your own, must use 8080 too.
+- **Hardening in the compose file.** The example files now also set `no-new-privileges`, drop every
+  Linux capability and add back the three the container needs at start-up (`CHOWN`, `SETUID`,
+  `SETGID`). Copy those lines into your own compose file. They are optional, the image works
+  without them.
+- **Existing uploads are handled for you.** The first start after the upgrade changes the owner of
+  the storage volume to the application's user (uid 10001), and logs
+  `giving ifrit ownership of /app/storage (one time)`. On a very large volume that can take a
+  moment. Nothing else is touched.
+- **A folder on the host instead of a volume** (a bind mount such as `./storage:/app/storage`) is
+  repaired the same way, but the folder on the host then belongs to uid 10001, so your own user
+  can no longer read or delete its files without `sudo`. Take host-side backups with `sudo`, or
+  from inside the stack (`docker compose exec app tar ...`), or use a named volume.
+- **If you start the container as another user** (`user:` in the compose file, or `--user`), the
+  container cannot change the owner itself. Give your user the folder first, for example
+  `docker run --rm -v ifrit-storage:/data busybox chown -R <uid>:<gid> /data` (for a host folder,
+  `sudo chown -R <uid>:<gid> <folder>`). If you forget, the
+  container stops at start-up and prints this exact command, instead of failing later on the first
+  upload.
+- **Stopping.** `docker stop` now shuts the application down cleanly: requests in flight finish
+  before the container exits.
 
 ## Upgrading PostgreSQL
 

@@ -1,6 +1,6 @@
 # Reverse Proxy
 
-The application container serves plain HTTP, redirected to 8081 in the example compose files. 
+The application container serves plain HTTP on port 8080, published on host port 8081 in the example compose files. 
 For a real deployment, put a reverse proxy or load balancer that terminates TLS in front of it (nginx, Caddy, Traefik, a cloud load balancer), and update the environment variables in `.env` accordingly:
 
 ```text

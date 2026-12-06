@@ -35,6 +35,10 @@ README.)
 
 ## Things to know
 
+- **Upgrading from 2.x.** The container listens on port 8080 instead of 80, so the `app` port mapping
+  in your compose file must end in `:8080` (these examples already do). See
+  [Upgrading from 2.x to 3.0](https://docs.ifrit.day/self-hosting/#upgrading-from-2x-to-30).
+
 - **Get the certificate first.** The `443` server block loads the Let's Encrypt certificate at
   start-up, so nginx will not start until it exists. Obtain it once with the port 80 block
   (it serves the `/.well-known/acme-challenge/` path from `/var/www/certbot`), then enable the
