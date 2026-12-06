@@ -69,7 +69,7 @@ jobs:
       # libraries, language packs, help) were most of the install and nothing here uses them.
       # libreoffice-java-common mirrors the image's package set.
       - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libmagic1 libreoffice-writer libreoffice-java-common fonts-liberation fonts-noto-cjk poppler-utils
-      - uses: astral-sh/setup-uv@v10.3.3
+      - uses: astral-sh/setup-uv@v10.4.0
         with:
           # Without this uv uses whatever Python the runner image ships. Keep it in step with
           # `requires-python` in backend/pyproject.toml and the FROM lines in docker/Dockerfile.
@@ -116,7 +116,7 @@ jobs:
       # Pinned by commit SHA rather than a tag: it is the one third-party action here that is
       # given a write token (in coverage-main and coverage-comment.yml).
       - id: coverage_comment
-        uses: py-cov-action/python-coverage-comment-action@e5fb2218463c3377f3504b0c5b5646ed53da7a2f # v4.5
+        uses: py-cov-action/python-coverage-comment-action@281cb0dcb5b15d4773037d51873558fddc5a7df8 # v4.7
         with:
           GITHUB_TOKEN: ${{ github.token }}
           # The tests run in backend/, so that is the folder the paths in .coverage are relative to.
@@ -148,7 +148,7 @@ jobs:
         with:
           name: coverage-data
           path: backend
-      - uses: py-cov-action/python-coverage-comment-action@e5fb2218463c3377f3504b0c5b5646ed53da7a2f # v4.5
+      - uses: py-cov-action/python-coverage-comment-action@281cb0dcb5b15d4773037d51873558fddc5a7df8 # v4.7
         with:
           GITHUB_TOKEN: ${{ github.token }}
           COVERAGE_PATH: backend
@@ -185,7 +185,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - uses: astral-sh/setup-uv@v10.3.3
+      - uses: astral-sh/setup-uv@v10.4.0
         with:
           python-version: "3.14"
           enable-cache: true
