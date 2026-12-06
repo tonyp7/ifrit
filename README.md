@@ -31,7 +31,7 @@
 | app/services/report\_export\_service.py     |      388 |        4 |       98 |        7 |     98% |84-\>87, 102-\>100, 104, 126-\>123, 128, 854, 868 |
 | app/services/time\_entry\_service.py        |      179 |        4 |       60 |        6 |     96% |240-\>243, 469, 508-\>521, 583, 624, 681 |
 | app/services/user\_service.py               |      104 |        1 |       20 |        1 |     98% |       107 |
-| **TOTAL**                                   | **5150** |  **149** | **1052** |   **84** | **96%** |           |
+| **TOTAL**                                   | **5158** |  **149** | **1056** |   **84** | **96%** |           |
 
 53 files skipped due to complete coverage.
 
