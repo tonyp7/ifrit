@@ -1,7 +1,12 @@
 from pathlib import Path
 from typing import Literal
 
+from pydantic import model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+# Minimum signing-key size in bytes per HMAC algorithm: the hash output size, below which
+# the key is weaker than the hash it feeds (RFC 7518, section 3.2).
+_MIN_JWT_SECRET_BYTES = {"HS256": 32, "HS384": 48, "HS512": 64}
 
 
 class Settings(BaseSettings):
@@ -12,7 +17,8 @@ class Settings(BaseSettings):
     # seed_admin_password) this is a real security fix: a hardcoded fallback there
     # would mean a deployment that forgets to set the env var silently runs with a
     # value published in this repo's own .env.example, rather than failing to
-    # start. For the rest it's for consistency: no field
+    # start. A present but too-short jwt_secret_key fails startup as well (see
+    # _check_jwt_secret_length). For the rest it's for consistency: no field
     # should look configurable via .env while actually tolerating being unset.
     # Local dev is unaffected: .env already sets all of these explicitly.
     #
@@ -43,6 +49,19 @@ class Settings(BaseSettings):
     # be changed together with it: nothing keeps the two in sync automatically.
     storage_root: Path
     max_upload_bytes: int
+
+    @model_validator(mode="after")
+    def _check_jwt_secret_length(self) -> Settings:
+        # Length only, on purpose: no list of known placeholder strings to maintain. The
+        # example env files ship a placeholder shorter than any minimum, so copying one
+        # unedited fails here. There is deliberately no switch to skip this check.
+        minimum = _MIN_JWT_SECRET_BYTES[self.jwt_algorithm]
+        if len(self.jwt_secret_key.encode()) < minimum:
+            raise ValueError(
+                f"JWT_SECRET_KEY must be at least {minimum} bytes for {self.jwt_algorithm}; "
+                "generate one with `openssl rand -hex 32`"
+            )
+        return self
 
 
 # Every field is read from the environment, and deliberately has no default.

@@ -1,5 +1,6 @@
 import uuid
 from datetime import UTC, datetime, timedelta
+from pathlib import Path
 
 import jwt
 import pytest
@@ -123,3 +124,52 @@ def test_settings_reject_unsupported_jwt_algorithm(algorithm: str) -> None:
     valid = settings.model_dump()
     with pytest.raises(ValidationError):
         Settings.model_validate({**valid, "jwt_algorithm": algorithm})
+
+
+_MIN_SECRET_BYTES = {"HS256": 32, "HS384": 48, "HS512": 64}
+
+
+def _settings_with(secret: str, algorithm: str) -> Settings:
+    valid = settings.model_dump()
+    return Settings.model_validate(
+        {**valid, "jwt_secret_key": secret, "jwt_algorithm": algorithm}
+    )
+
+
+@pytest.mark.parametrize(("algorithm", "minimum"), _MIN_SECRET_BYTES.items())
+def test_settings_reject_secret_below_minimum(algorithm: str, minimum: int) -> None:
+    with pytest.raises(
+        ValidationError, match=f"at least {minimum} bytes for {algorithm}"
+    ):
+        _settings_with("a" * (minimum - 1), algorithm)
+
+
+@pytest.mark.parametrize(("algorithm", "minimum"), _MIN_SECRET_BYTES.items())
+def test_settings_accept_secret_at_minimum(algorithm: str, minimum: int) -> None:
+    assert _settings_with("a" * minimum, algorithm).jwt_secret_key == "a" * minimum
+
+
+def test_settings_count_secret_length_in_bytes() -> None:
+    # 16 two-byte characters are 32 bytes, so they pass; 15 are 30 bytes, so they fail even
+    # though a character count alone would say 15 is closer to the limit than it is.
+    assert _settings_with("é" * 16, "HS256")
+    with pytest.raises(ValidationError):
+        _settings_with("é" * 15, "HS256")
+
+
+_EXAMPLE_ENV_FILES = [
+    "../.env.example",
+    "../docker/examples/nginx-ifrit-database/.env.example",
+    "../docker/examples/nginx-ifrit-database-pgadmin/.env.example",
+]
+
+
+@pytest.mark.parametrize("path", _EXAMPLE_ENV_FILES)
+@pytest.mark.parametrize("algorithm", _MIN_SECRET_BYTES)
+def test_example_env_placeholder_secret_is_rejected(path: str, algorithm: str) -> None:
+    file = Path(__file__).resolve().parent.parent / path
+    line = next(
+        ln for ln in file.read_text().splitlines() if ln.startswith("JWT_SECRET_KEY=")
+    )
+    with pytest.raises(ValidationError):
+        _settings_with(line.split("=", 1)[1], algorithm)
