@@ -1,3 +1,5 @@
+import asyncio
+import threading
 import uuid
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -173,3 +175,59 @@ def test_example_env_placeholder_secret_is_rejected(path: str, algorithm: str) -
     )
     with pytest.raises(ValidationError):
         _settings_with(line.split("=", 1)[1], algorithm)
+
+
+async def test_async_hashing_runs_off_the_event_loop_thread(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    ran_on: list[int] = []
+
+    def spy(password: str) -> str:
+        ran_on.append(threading.get_ident())
+        return "hash"
+
+    def spy_verify(password: str, hashed: str) -> bool:
+        ran_on.append(threading.get_ident())
+        return True
+
+    monkeypatch.setattr(security, "hash_password", spy)
+    monkeypatch.setattr(security, "verify_password", spy_verify)
+    assert await security.hash_password_async("pw") == "hash"
+    assert await security.verify_password_async("pw", "hash") is True
+    assert len(ran_on) == 2
+    assert threading.get_ident() not in ran_on
+
+
+async def test_at_most_eight_hashes_run_at_once(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    release = threading.Event()
+    lock = threading.Lock()
+    running = 0
+    peak = 0
+
+    def blocking_hash(password: str) -> str:
+        nonlocal running, peak
+        with lock:
+            running += 1
+            peak = max(peak, running)
+        release.wait(timeout=10)
+        with lock:
+            running -= 1
+        return "hash"
+
+    monkeypatch.setattr(security, "hash_password", blocking_hash)
+    calls = [asyncio.create_task(security.hash_password_async("pw")) for _ in range(9)]
+    try:
+        # The event loop stays free while the pool is full: this sleep returns on time.
+        for _ in range(100):
+            await asyncio.sleep(0.02)
+            if peak == 8:
+                break
+        await asyncio.sleep(0.1)
+        assert peak == 8
+        assert not any(call.done() for call in calls)
+    finally:
+        release.set()
+    assert await asyncio.gather(*calls) == ["hash"] * 9
+    assert peak == 8

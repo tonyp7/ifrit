@@ -1,4 +1,6 @@
+import asyncio
 import uuid
+from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime, timedelta
 from typing import Any, Literal
 
@@ -27,6 +29,30 @@ def verify_password(password: str, hashed_password: str) -> bool:
         return _password_hasher.verify(hashed_password, password)
     except VerifyMismatchError:
         return False
+
+
+# Argon2 costs tens of milliseconds of CPU and 64 MiB of memory per call, so the async code
+# runs it here instead of on the event loop, where a burst of logins (failed ones cost a full
+# hash too) would stall every other request. A pool of its own, not the default one, because
+# the default allows dozens of threads: this caps hashing at 8 at a time (about 512 MiB), and
+# a ninth caller waits in the queue without blocking the loop. A pool rather than a
+# semaphore, since a semaphore binds to one event loop and an executor does not.
+_HASHING_WORKERS = 8
+_hashing_pool = ThreadPoolExecutor(
+    max_workers=_HASHING_WORKERS, thread_name_prefix="password-hashing"
+)
+
+
+async def hash_password_async(password: str) -> str:
+    return await asyncio.get_running_loop().run_in_executor(
+        _hashing_pool, hash_password, password
+    )
+
+
+async def verify_password_async(password: str, hashed_password: str) -> bool:
+    return await asyncio.get_running_loop().run_in_executor(
+        _hashing_pool, verify_password, password, hashed_password
+    )
 
 
 def _create_token(

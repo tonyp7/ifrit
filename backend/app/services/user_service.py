@@ -4,7 +4,11 @@ from sqlalchemy import delete, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
-from app.auth.security import hash_password, verify_password
+from app.auth.security import (
+    hash_password,
+    hash_password_async,
+    verify_password_async,
+)
 from app.models.project import project_manager_assignments
 from app.models.user import Role, ThemePreference, User
 from app.schemas.user import UserCreate, UserOut, UserUpdate
@@ -114,7 +118,9 @@ async def create_user(db: AsyncSession, data: UserCreate) -> User:
         full_name=data.full_name,
         name_id=data.name_id,
         is_sso=data.is_sso,
-        hashed_password=hash_password(data.password) if data.password else None,
+        hashed_password=(
+            await hash_password_async(data.password) if data.password else None
+        ),
         roles=roles,
     )
     db.add(user)
@@ -148,7 +154,7 @@ async def update_user(
         # SSO -> local: a password is required to make the account usable again.
         if not data.password:
             raise ValueError("password is required when switching an SSO user to local")
-        user.hashed_password = hash_password(data.password)
+        user.hashed_password = await hash_password_async(data.password)
         user.token_version += 1
 
     if "manager" not in data.roles and any(
@@ -210,7 +216,7 @@ async def authenticate_local_user(
         and user.hashed_password
         else _DUMMY_HASH
     )
-    matched = verify_password(password, candidate_hash)
+    matched = await verify_password_async(password, candidate_hash)
     if (
         user is None
         or not user.is_active
@@ -222,7 +228,7 @@ async def authenticate_local_user(
 
 
 async def reset_password(db: AsyncSession, user: User, new_password: str) -> None:
-    user.hashed_password = hash_password(new_password)
+    user.hashed_password = await hash_password_async(new_password)
     # A reset is what an admin does when an account may be compromised: sessions
     # already issued must not survive it.
     user.token_version += 1
