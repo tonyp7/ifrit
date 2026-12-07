@@ -611,3 +611,46 @@ def test_downgrading_restores_the_older_payment_terms_check(scratch_database) ->
         _insert_draft_with("net_45")
     command.upgrade(scratch_database, "head")
     assert len(_insert_draft_with("net_45")) == 1
+
+
+def _identity_index() -> str:
+    (row,) = asyncio.run(
+        _fetch(
+            "SELECT indexdef FROM pg_indexes WHERE indexname = 'uq_users_name_id_active'"
+        )
+    )
+    return str(row["indexdef"])
+
+
+def test_case_only_duplicate_identities_stop_the_upgrade(scratch_database) -> None:
+    command.upgrade(scratch_database, "0005")
+    asyncio.run(
+        _execute(
+            """INSERT INTO users (id, name_id, full_name, is_active) VALUES
+                (gen_random_uuid(), 'bob@x.com', 'A', true),
+                (gen_random_uuid(), 'Bob@x.com', 'B', true),
+                (gen_random_uuid(), 'BOB@x.com', 'Gone', false)"""
+        )
+    )
+
+    with pytest.raises(RuntimeError, match="(?i)bob@x.com and bob@x.com"):
+        command.upgrade(scratch_database, "head")
+
+    assert "lower" not in _identity_index()
+    names = asyncio.run(_fetch("SELECT name_id FROM users"))
+    assert sorted(row["name_id"] for row in names) == [
+        "BOB@x.com",
+        "Bob@x.com",
+        "bob@x.com",
+    ]
+
+    asyncio.run(
+        _execute("UPDATE users SET name_id = 'robert@x.com' WHERE full_name = 'B'")
+    )
+    command.upgrade(scratch_database, "head")
+    assert "lower" in _identity_index()
+
+    command.downgrade(scratch_database, "0005")
+    assert "lower" not in _identity_index()
+    command.upgrade(scratch_database, "head")
+    assert "lower" in _identity_index()

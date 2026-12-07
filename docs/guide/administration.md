@@ -204,6 +204,14 @@ Choose **New**, then fill in:
 Login identities must be unique among active users. A person cannot sign up on their own; every
 account starts here.
 
+A local user's identity must be an email address: one `@` with something on both sides and no
+spaces. Non-English letters are fine (`josé@exämple.com`), and so is a domain without a dot
+(`admin@localhost`). Ifrit does not check that the mailbox exists.
+
+Letter case is ignored: `Bob@example.com` and `bob@example.com` are the same account, both when
+signing in and when checking that an identity is not already taken. Spaces before or after are
+removed.
+
 ### Passwords
 
 A password must be 12 to 255 characters and may contain letters, digits, spaces and symbols but no

@@ -154,6 +154,17 @@ the container is published, so read this before pulling the new image:
 - **Stopping.** `docker stop` now shuts the application down cleanly: requests in flight finish
   before the container exits.
 
+### Login emails that differ only by letter case
+
+Releases up to 3.0 treated `Bob@example.com` and `bob@example.com` as two different accounts. Later
+releases treat them as one, and cannot upgrade a database in which both are active: the container
+stops at start-up and its log names the accounts. Nothing in the database has been changed at that
+point, so:
+
+1. Start the release you were on again.
+2. Under **Configuration → Users**, give one of the two accounts another email, or delete it.
+3. Upgrade again.
+
 ## Upgrading PostgreSQL
 
 The database container runs one PostgreSQL major version, and a newer major cannot open a database

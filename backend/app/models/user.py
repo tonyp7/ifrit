@@ -10,6 +10,7 @@ from sqlalchemy import (
     Index,
     String,
     Table,
+    func,
 )
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
@@ -63,7 +64,8 @@ class User(Base):
     # email-shaped but not guaranteed to be a valid email.
     # Unique only among *active* users (see the partial index below): a deactivated
     # user keeps their name_id so history stays accurate, and a new user may reuse it.
-    # Every lookup by name_id must therefore filter `is_active`.
+    # Every lookup by name_id must therefore filter `is_active`, and compare lowercased
+    # values: letter case is stored as typed but never tells two accounts apart.
     name_id: Mapped[str] = mapped_column(String(255), nullable=False)
     # Null for SSO users: an is_sso account has no local password and cannot log in
     # via email/password.
@@ -92,7 +94,7 @@ class User(Base):
     __table_args__ = (
         Index(
             "uq_users_name_id_active",
-            "name_id",
+            func.lower(name_id),
             unique=True,
             postgresql_where=is_active.is_(True),
         ),

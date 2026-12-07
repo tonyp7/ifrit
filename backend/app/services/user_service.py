@@ -9,6 +9,7 @@ from app.auth.security import (
     hash_password_async,
     verify_password_async,
 )
+from app.core.identity import normalize_identity
 from app.models.project import project_manager_assignments
 from app.models.user import Role, ThemePreference, User
 from app.schemas.user import UserCreate, UserOut, UserUpdate
@@ -34,11 +35,15 @@ class SelfLockoutError(Exception):
 
 async def get_user_by_name_id(db: AsyncSession, name_id: str) -> User | None:
     # Active only: name_id is unique among active users, so a deactivated user's
-    # (kept) name_id may also belong to a newer active one.
+    # (kept) name_id may also belong to a newer active one. Lowercasing is left to the
+    # database on both sides, so it agrees with the unique index.
     result = await db.execute(
         select(User)
         .options(selectinload(User.roles))
-        .where(User.name_id == name_id, User.is_active.is_(True))
+        .where(
+            func.lower(User.name_id) == func.lower(normalize_identity(name_id)),
+            User.is_active.is_(True),
+        )
     )
     return result.scalar_one_or_none()
 

@@ -1,6 +1,8 @@
 import logging
 import time
 
+import pytest
+
 from app.api import auth as auth_api
 from tests.factories import create_user
 
@@ -305,3 +307,53 @@ async def test_billing_alone_grants_no_project_or_company_endpoint(
         response = await client.get(path)
         assert response.status_code == 403, path
         assert response.json()["detail"] == "Insufficient permissions"
+
+
+@pytest.mark.parametrize(
+    ("stored", "typed"),
+    [
+        ("Bob@x.com", "bob@X.COM"),
+        ("bob@x.com", "  bob@x.com "),
+        ("josé@exämple.com", "JOSÉ@EXÄMPLE.com"),
+    ],
+)
+async def test_login_ignores_case_spaces_and_accent_encoding(
+    client, db_session, stored, typed
+) -> None:
+    await create_user(
+        db_session, name_id=stored, password="s3cret-pass", role_name="consultant"
+    )
+
+    response = await client.post(
+        "/api/auth/login", json={"email": typed, "password": "s3cret-pass"}
+    )
+
+    assert response.status_code == 200
+    assert response.json()["name_id"] == stored
+
+
+async def test_login_still_compares_the_password_exactly(client, db_session) -> None:
+    await create_user(
+        db_session,
+        name_id="jane@example.com",
+        password="s3cret-pass",
+        role_name="consultant",
+    )
+
+    response = await client.post(
+        "/api/auth/login",
+        json={"email": "jane@example.com", "password": "S3CRET-PASS"},
+    )
+
+    assert response.status_code == 401
+
+
+async def test_login_with_something_that_is_not_an_address_fails_generically(
+    client, db_session
+) -> None:
+    response = await client.post(
+        "/api/auth/login", json={"email": "john.doe", "password": "whatever"}
+    )
+
+    assert response.status_code == 401
+    assert response.json()["detail"] == "Invalid email or password"
