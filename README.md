@@ -10,7 +10,7 @@
 | app/api/invoice\_template.py                |      105 |        8 |       10 |        1 |     92% |54, 63-64, 99-100, 140-142 |
 | app/api/invoices.py                         |      164 |       10 |       12 |        1 |     94% |183-185, 284-285, 319-320, 349, 363, 403 |
 | app/api/projects.py                         |      232 |        6 |       14 |        1 |     97% |62, 182-183, 240, 338-339 |
-| app/api/users.py                            |       66 |        5 |        6 |        0 |     93% |80, 101, 126-128 |
+| app/api/users.py                            |       66 |        2 |        6 |        0 |     97% |   80, 101 |
 | app/auth/dependencies.py                    |       28 |        2 |        6 |        0 |     94% |     26-27 |
 | app/auth/security.py                        |       44 |        0 |        4 |        1 |     98% |   72-\>74 |
 | app/core/body\_limit.py                     |       33 |        4 |       12 |        1 |     89% |31-32, 40-41 |
@@ -21,7 +21,7 @@
 | app/schemas/company.py                      |      112 |        8 |       36 |        8 |     89% |29, 53, 86, 117, 119, 162, 164, 195 |
 | app/schemas/invoice.py                      |      152 |        1 |       42 |        1 |     99% |       157 |
 | app/schemas/project.py                      |       68 |        3 |       24 |        3 |     93% |89, 91, 139 |
-| app/schemas/user.py                         |       51 |        5 |       22 |        5 |     86% |50, 52, 83, 85, 87 |
+| app/schemas/user.py                         |       59 |        4 |       24 |        4 |     90% |29, 67, 99, 102 |
 | app/services/app\_settings.py               |       52 |        1 |        8 |        1 |     97% |        54 |
 | app/services/company\_service.py            |      134 |        2 |       24 |        1 |     98% |     62-63 |
 | app/services/file\_storage\_service.py      |      289 |       13 |       44 |        6 |     94% |325, 331, 333-334, 511-513, 544-\>exit, 595-596, 597-\>562, 635-638 |
@@ -30,10 +30,10 @@
 | app/services/project\_service.py            |      290 |        5 |       76 |        5 |     97% |279, 329, 359, 408, 433 |
 | app/services/report\_export\_service.py     |      388 |        4 |       98 |        7 |     98% |84-\>87, 102-\>100, 104, 126-\>123, 128, 854, 868 |
 | app/services/time\_entry\_service.py        |      177 |        3 |       60 |        5 |     97% |240-\>243, 469, 508-\>521, 582, 672 |
-| app/services/user\_service.py               |      104 |        1 |       20 |        1 |     98% |       111 |
-| **TOTAL**                                   | **5164** |  **148** | **1056** |   **83** | **96%** |           |
+| app/services/user\_service.py               |      105 |        1 |       20 |        1 |     98% |       116 |
+| **TOTAL**                                   | **5182** |  **144** | **1058** |   **82** | **96%** |           |
 
-53 files skipped due to complete coverage.
+54 files skipped due to complete coverage.
 
 
 ## Setup coverage badge
