@@ -7,12 +7,11 @@ import { upsertTimeEntries } from "@/api/timeEntries";
 import { toDayKey } from "@/lib/timesheetDates";
 import { seedTimesheetGrid } from "@/lib/timesheetGridSeed";
 import {
-  cellKey,
-  formatHours,
-  isUnchangedHours,
-  normalizeHours,
-  sumHours,
-} from "@/lib/timesheetHours";
+  applySaveResult,
+  LOCKED_MESSAGE_DURATION_MS,
+  lockedRefusalMessage,
+} from "@/lib/timesheetSave";
+import { cellKey, isUnchangedHours, normalizeHours, sumHours } from "@/lib/timesheetHours";
 import { sortServiceLines } from "@/lib/timesheetServiceLines";
 import type {
   EligibleServiceLine,
@@ -226,26 +225,15 @@ export function useTimesheetGrid({
         })),
       );
 
-      setEntries((prev) => {
-        const next = { ...prev };
-        for (const result of results) {
+      // The only rejection this flow can hit is "locked" (eligibility is never checked for
+      // an hours=0 item), most plausibly a day a manager locked while the confirmation
+      // dialog was open. Showing it as locked also makes the line non-removable.
+      setEntries((prev) =>
+        results.reduce((next, result) => {
           const key = cellKey(rowOwnerId, serviceLineId, result.date);
-          if (result.ok) {
-            delete next[key];
-          } else {
-            // The only rejection reason this flow can hit is "locked" (eligibility
-            // is never checked for an hours=0 item: see the backend's per-item
-            // logic): most plausibly a day a manager locked between
-            // opening the confirmation dialog and clicking Confirm. The response
-            // doesn't carry a fresh `entry` for a rejected item (only `ok`/`error`),
-            // so patch `is_locked` in ourselves rather than leaving this cell's
-            // local state stale: otherwise RemoveServiceLineControl would keep
-            // seeing this line as freely removable until a full reload.
-            next[key] = { hours: next[key]?.hours ?? "", is_locked: true };
-          }
-        }
-        return next;
-      });
+          return applySaveResult(next, key, result, next[key]?.hours ?? "");
+        }, prev),
+      );
 
       const rejected = results.filter((r) => !r.ok);
       if (rejected.length > 0) {
@@ -315,8 +303,7 @@ export function useTimesheetGrid({
       return;
     }
 
-    const previous = entries[key]?.hours ?? "";
-    const corrected = normalizeHours(entries[key]?.hours ?? "", previous || "0");
+    const corrected = normalizeHours(entries[key]?.hours ?? "", baseline || "0");
 
     if (Number(corrected) === 0) {
       setEntries((prev) => {
@@ -333,48 +320,32 @@ export function useTimesheetGrid({
     // stay untouched.
     if (isUnchangedHours(baseline, corrected)) return;
 
-    function revert() {
-      setEntries((prev) => {
-        const next = { ...prev };
-        if (previous && Number(previous) > 0) {
-          next[key] = { hours: previous, is_locked: false };
-        } else {
-          delete next[key];
-        }
-        return next;
-      });
+    function apply(result: TimeEntryUpsertResult | null) {
+      setEntries((prev) => applySaveResult(prev, key, result, baseline ?? ""));
     }
 
     try {
       // Always an array: a single cell blur sends a one-element request/response,
       // never a bare object.
-      const [result] = await upsertTimeEntries([
+      const request = upsertTimeEntries([
         {
           service_line_id: serviceLineId,
           date: dayKey,
           hours: corrected,
         },
       ]);
-      if (result.ok) {
-        setEntries((prev) => {
-          const next = { ...prev };
-          if (result.entry) {
-            next[key] = {
-              hours: formatHours(Number(result.entry.hours)),
-              is_locked: result.entry.is_locked,
-            };
-          } else {
-            delete next[key];
-          }
-          return next;
-        });
+      const [result] = await request;
+      apply(result);
+      if (result.ok) return;
+      if (result.error === "locked") {
+        const { title, description } = lockedRefusalMessage(t, result);
+        toast.error(title, { description, duration: LOCKED_MESSAGE_DURATION_MS });
       } else {
         toast.error(errorMessage(result.error, t));
-        revert();
       }
     } catch (err) {
       toast.error(err instanceof ApiError ? err.message : t("Failed to save time entry."));
-      revert();
+      apply(null);
     }
   }
 

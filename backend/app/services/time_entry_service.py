@@ -3,7 +3,7 @@ from collections import defaultdict
 from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 
-from sqlalchemy import ColumnElement, select
+from sqlalchemy import ColumnElement, delete, select
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -194,6 +194,23 @@ async def _fetch_existing(
     return result.scalar_one_or_none()
 
 
+async def _locked_result(
+    db: AsyncSession, owner_id: uuid.UUID, item: TimeEntryUpsert
+) -> TimeEntryUpsertResult:
+    # The stored entry goes back with the refusal: the caller's screen may be out of
+    # date, so it can't work out on its own what the cell holds now.
+    context = await _fetch_entry_with_context(
+        db, owner_id, item.service_line_id, item.date
+    )
+    return TimeEntryUpsertResult(
+        service_line_id=item.service_line_id,
+        date=item.date,
+        ok=False,
+        error="locked",
+        entry=to_time_entry_out(*context) if context is not None else None,
+    )
+
+
 async def _upsert_one(
     db: AsyncSession, user: User, item: TimeEntryUpsert
 ) -> TimeEntryUpsertResult:
@@ -202,8 +219,8 @@ async def _upsert_one(
     any existing row instead of saving a zero; hours > 0 upserts, always unlocked,
     only if the entry's owner is currently assigned to the service line, and only
     if the value actually differs from the stored one (an identical re-save writes
-    nothing and leaves `last_updated_by`/`updated_at` untouched). **Every path
-    here checks `is_locked` first, unconditionally**: locked rows are immutable
+    nothing and leaves `last_updated_by`/`updated_at` untouched). **Every write
+    here is itself conditional on the row being unlocked**: locked rows are immutable
     through this endpoint regardless of direction (delete or overwrite) or who's
     calling; unlocking is exclusively a manager's action via
     PUT /time-entries/lock, never this one. This is enforced here, server-side,
@@ -228,18 +245,27 @@ async def _upsert_one(
 
     existing = await _fetch_existing(db, owner_id, item.service_line_id, item.date)
 
+    # This early check only answers the common case. A lock can be committed at any
+    # point after it, so the delete and the upsert below test the flag again as they
+    # write.
     if existing is not None and existing.is_locked:
-        return TimeEntryUpsertResult(
-            service_line_id=item.service_line_id,
-            date=item.date,
-            ok=False,
-            error="locked",
-        )
+        return await _locked_result(db, owner_id, item)
 
     if item.hours == 0:
         if existing is not None:
-            await db.delete(existing)
+            deleted = await db.execute(
+                delete(TimeEntry)
+                .where(TimeEntry.id == existing.id, TimeEntry.is_locked.is_(False))
+                .returning(TimeEntry.id)
+            )
+            removed = deleted.first() is not None
             await db.commit()
+            # Nothing removed: either someone else already deleted the row, which is
+            # the outcome asked for, or it has been locked and is still there.
+            if not removed and await _fetch_existing(
+                db, owner_id, item.service_line_id, item.date
+            ):
+                return await _locked_result(db, owner_id, item)
         return TimeEntryUpsertResult(
             service_line_id=item.service_line_id, date=item.date, ok=True
         )
@@ -291,10 +317,16 @@ async def _upsert_one(
                 "last_updated_by": user.id,
                 "updated_at": datetime.now(UTC),
             },
+            # Evaluated against the latest committed row, and an insert that runs into
+            # a lock's not-yet-committed row waits for it, so there is no gap left.
+            where=TimeEntry.is_locked.is_(False),
         )
+        .returning(TimeEntry.id)
     )
-    await db.execute(stmt)
+    written = (await db.execute(stmt)).first() is not None
     await db.commit()
+    if not written:
+        return await _locked_result(db, owner_id, item)
     context = await _fetch_entry_with_context(
         db, owner_id, item.service_line_id, item.date
     )

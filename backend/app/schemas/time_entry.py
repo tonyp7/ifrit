@@ -56,10 +56,10 @@ class TimeEntryListResponse(BaseModel):
 class TimeEntryUpsertResult(BaseModel):
     """One request item's outcome from the bulk `PUT /time-entries`: every item in the
     request array is processed and reported independently, never all-or-nothing.
-    `entry`/`error` are mutually exclusive: `entry` is set (or left `None` for a
-    successful delete) when `ok` is `True`; `error` is set: `"locked"`,
-    `"not_eligible"`, or `"not_authorized"` (an override sent by a user without the
-    `manager` role), when `ok` is `False`."""
+    When `ok` is `True`, `entry` is the saved entry, or `None` for a successful delete.
+    When `ok` is `False`, `error` is `"locked"`, `"not_eligible"`, or
+    `"not_authorized"` (an override sent by a user without the `manager` role); only a
+    `"locked"` refusal also carries `entry`, holding what is stored."""
 
     service_line_id: uuid.UUID
     date: date_

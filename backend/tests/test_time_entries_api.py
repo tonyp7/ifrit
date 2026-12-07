@@ -6,10 +6,15 @@ from typing import Any
 
 import openpyxl
 import pytest
-from sqlalchemy import update
+from sqlalchemy import delete, select, update
+from sqlalchemy.dialects.postgresql import insert as pg_insert
+from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
 
 from app.models.project import ServiceLine
+from app.models.time_entry import TimeEntry
 from app.models.user import User
+from app.services import time_entry_service
+from tests.conftest import _test_database_url
 from tests.factories import create_company, create_currency, create_user
 
 
@@ -312,15 +317,11 @@ async def test_upsert_rejects_locked_entry_regardless_of_direction(
         json=[{"service_line_id": service_line_id, "date": "2026-08-05", "hours": "5"}],
     )
     assert overwrite.status_code == 207
-    assert overwrite.json() == [
-        {
-            "service_line_id": service_line_id,
-            "date": "2026-08-05",
-            "ok": False,
-            "entry": None,
-            "error": "locked",
-        }
-    ]
+    [refused] = overwrite.json()
+    assert (refused["ok"], refused["error"]) == (False, "locked")
+    assert refused["service_line_id"] == service_line_id
+    assert refused["date"] == "2026-08-05"
+    assert (refused["entry"]["hours"], refused["entry"]["is_locked"]) == ("3.00", True)
 
     # ...and so is attempting to delete (zero out) one: regardless of direction, a
     # locked row is immutable through this endpoint.
@@ -2305,3 +2306,165 @@ async def test_export_filename_has_no_project_part_for_an_unknown_project(
         response.headers["content-disposition"]
         == 'attachment; filename="august-2026.pdf"'
     )
+
+
+# --- A lock committed while a save is in flight --------------------------------------
+
+
+def _interfere_after_read(monkeypatch, action) -> None:
+    """Runs `action` on a second database session right after a save has read the cell
+    and before it writes, which is the window a concurrent lock can land in."""
+    original = time_entry_service._fetch_existing
+    pending = [action]
+
+    async def read_then_interfere(db, user_id, service_line_id, entry_date):
+        found = await original(db, user_id, service_line_id, entry_date)
+        if pending:
+            engine = create_async_engine(_test_database_url())
+            try:
+                async with AsyncSession(engine) as other:
+                    await pending.pop()(other, user_id, service_line_id, entry_date)
+                    await other.commit()
+            finally:
+                await engine.dispose()
+        return found
+
+    monkeypatch.setattr(time_entry_service, "_fetch_existing", read_then_interfere)
+
+
+async def _lock_cell(session, user_id, service_line_id, entry_date) -> None:
+    await session.execute(
+        pg_insert(TimeEntry)
+        .values(
+            id=uuid.uuid4(),
+            user_id=user_id,
+            service_line_id=service_line_id,
+            date=entry_date,
+            time_entry=timedelta(0),
+            is_locked=True,
+        )
+        .on_conflict_do_update(
+            constraint="uq_time_entries_user_service_line_date",
+            set_={"is_locked": True},
+        )
+    )
+
+
+async def _delete_cell(session, user_id, service_line_id, entry_date) -> None:
+    await session.execute(
+        delete(TimeEntry).where(
+            TimeEntry.user_id == user_id,
+            TimeEntry.service_line_id == service_line_id,
+            TimeEntry.date == entry_date,
+        )
+    )
+
+
+async def _consultant_with_cell(client, db_session, hours: str | None) -> str:
+    await _login_manager_first(client, db_session)
+    _project_id, service_line_id = await _setup_project_with_consultant(
+        client, db_session, consultant_name_id="consultant@example.com"
+    )
+    await _login_as(client, "consultant@example.com")
+    if hours is not None:
+        saved = await _save_cell(client, service_line_id, hours)
+        assert saved.status_code == 200
+    return service_line_id
+
+
+async def _save_cell(client, service_line_id: str, hours: str):
+    return await client.put(
+        "/api/time-entries",
+        json=[
+            {"service_line_id": service_line_id, "date": "2026-08-05", "hours": hours}
+        ],
+    )
+
+
+async def _stored_cell(db_session) -> list[tuple[timedelta, bool]]:
+    rows = await db_session.execute(select(TimeEntry.time_entry, TimeEntry.is_locked))
+    return [(row[0], row[1]) for row in rows.all()]
+
+
+@pytest.mark.parametrize(
+    ("before", "attempt", "kept_hours"),
+    [("8", "3", 8), ("8", "0", 8), (None, "3", 0)],
+    ids=["overwrite", "delete", "empty_day"],
+)
+async def test_a_lock_landing_during_a_save_wins(
+    client, db_session, monkeypatch, before, attempt, kept_hours
+) -> None:
+    service_line_id = await _consultant_with_cell(client, db_session, before)
+    _interfere_after_read(monkeypatch, _lock_cell)
+
+    response = await _save_cell(client, service_line_id, attempt)
+
+    assert response.status_code == 207
+    [result] = response.json()
+    assert (result["ok"], result["error"]) == (False, "locked")
+    assert result["entry"]["hours"] == f"{kept_hours}.00"
+    assert result["entry"]["is_locked"] is True
+    assert await _stored_cell(db_session) == [(timedelta(hours=kept_hours), True)]
+
+
+async def test_deleting_a_cell_someone_else_just_deleted_succeeds(
+    client, db_session, monkeypatch
+) -> None:
+    service_line_id = await _consultant_with_cell(client, db_session, "8")
+    _interfere_after_read(monkeypatch, _delete_cell)
+
+    response = await _save_cell(client, service_line_id, "0")
+
+    assert response.status_code == 200
+    assert response.json()[0]["ok"] is True
+    assert await _stored_cell(db_session) == []
+
+
+async def test_a_locked_refusal_carries_the_stored_entry_in_request_order(
+    client, db_session
+) -> None:
+    service_line_id = await _consultant_with_cell(client, db_session, "8")
+    await db_session.execute(update(TimeEntry).values(is_locked=True))
+    await db_session.commit()
+
+    response = await client.put(
+        "/api/time-entries",
+        json=[
+            {"service_line_id": service_line_id, "date": "2026-08-06", "hours": "2"},
+            {"service_line_id": service_line_id, "date": "2026-08-05", "hours": "3"},
+        ],
+    )
+
+    assert response.status_code == 207
+    saved, refused = response.json()
+    assert saved["ok"] is True
+    assert refused["error"] == "locked"
+    assert (refused["date"], refused["entry"]["hours"]) == ("2026-08-05", "8.00")
+
+
+async def test_a_stranger_learns_nothing_about_a_locked_entry(
+    client, db_session
+) -> None:
+    service_line_id = await _consultant_with_cell(client, db_session, "8")
+    await db_session.execute(update(TimeEntry).values(is_locked=True))
+    await db_session.commit()
+    owner_id = (await db_session.execute(select(TimeEntry.user_id))).scalar_one()
+    await create_user(
+        db_session, name_id="other@example.com", password="pw", role_name="consultant"
+    )
+    await _login_as(client, "other@example.com")
+
+    response = await client.put(
+        "/api/time-entries",
+        json=[
+            {
+                "service_line_id": service_line_id,
+                "date": "2026-08-05",
+                "hours": "3",
+                "user_id": str(owner_id),
+            }
+        ],
+    )
+
+    [result] = response.json()
+    assert (result["error"], result["entry"]) == ("not_authorized", None)
