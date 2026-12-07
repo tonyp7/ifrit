@@ -17,9 +17,26 @@ the grid.
 Each row is one consultant on one service line, labelled with project, service line and consultant
 name. Rows are ordered by consultant name, then project, then service line.
 
-A consultant assigned to a service line in view gets a row even when they logged nothing in the
-period, so you can review and lock it. Someone who was removed from a line still appears for any
-period in which they have hours there.
+### Which rows are shown
+
+A row is shown for a period when **either** of these is true:
+
+- it has hours or locked days in that period. This holds whatever has happened since: the consultant
+  was removed from the line or deleted, or the project was closed or deleted. Past hours do not
+  disappear.
+- hours can be entered on it: the consultant is assigned to the service line and not deleted, the
+  line is active, and the project is **Active** and not deleted. Such a row appears even when nothing
+  was logged yet, so you can fill it in, review it and lock it.
+
+A row with nothing in the period is therefore **not** shown for:
+
+- a deleted consultant,
+- a deleted project,
+- a Draft or Closed project, even when you select that status in the filters,
+- an inactive service line.
+
+Assignments have no start or end date, so a row that can be filled in also appears in periods from
+before the consultant joined the line.
 
 ## Filters
 
@@ -48,7 +65,7 @@ While it is on, the grid, the filter lists and exports cover only the projects y
 as a manager. If you are listed on none, the grid is empty.
 
 Turn it off to see every project, including deleted ones: Reporting keeps their hours as a
-historical record. Turning it back on removes any project, service line or consultant you had
+historical record, shown in the periods that have hours. Turning it back on removes any project, service line or consultant you had
 selected that is not part of your projects, along with their rows. Your Project Status selection
 stays.
 
@@ -74,9 +91,11 @@ Things to know:
 - Locking also locks days with no hours, so nobody can add time to a finished period afterwards.
   Unlocking removes those empty placeholders again and leaves real hours untouched.
 - Hours are never changed by locking or unlocking.
-- You can lock a consultant who has been deactivated but is still on the line, so a leaver's last
-  timesheet can be closed.
-- A row on a closed project shows its real hours, can still be locked, and is read-only.
+- You can lock a consultant who has been deleted but is still on the line, so a leaver's last
+  timesheet can be closed. Their row is read-only and only appears in periods with hours or locked
+  days.
+- A row on a closed project shows its real hours, can still be locked, and is read-only. A period
+  with no hours has [no row](#which-rows-are-shown) to lock.
 - The lock button always refers to the period in view: a locked week shows the closed lock ("click
   to lock") again after you switch to the month, because the rest of the month is not locked.
 
@@ -91,7 +110,9 @@ Things to know:
 ## Export
 
 **Export** offers three formats. The file reflects the current period, filters and **Only see my
-projects** switch, and is built from the saved data, so finish any edit before exporting.
+projects** switch, and is built from the saved data, so finish any edit before exporting. The PDF and
+the Excel **Report** sheet list the [same rows](#which-rows-are-shown) as the grid, including rows
+still empty that can be filled in; the CSV and the **Details** sheet list entries only.
 
 | Format | Contents |
 |---|---|

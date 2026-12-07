@@ -551,13 +551,12 @@ async def list_time_entries_report(
     mine_only: bool = False,
 ) -> list[TimesheetReportRowOut]:
     """GET /time-entries/report. Row membership: a (consultant, service_line) pair
-    shows if the consultant is currently assigned to the line (regardless of active
-    status: the same relationship _is_eligible_ignoring_active_status checks) or
-    has a time_entries row on it in the requested period, even if no longer
-    assigned at all: the same union list_report_filters' consultant roster already
-    computes, applied one level down to the pair, so a currently-assigned-but-
-    zero-data-this-period pairing still gets a row. Every filter param narrows this
-    set further; with `mine_only`, an id outside the caller's own projects
+    shows if it has a time_entries row in the requested period, whatever has happened
+    since to the consultant, assignment, line or project, or if hours could be saved on
+    it right now (the rule _is_eligible applies). Anything else would be an empty row
+    nobody can fill in, and deleted consultants and projects keep their assignments, so
+    such rows would otherwise pile up in every period for good. Every filter param
+    narrows this set further; with `mine_only`, an id outside the caller's own projects
     contributes nothing: never a 403, a GET shouldn't hard-fail on a stale/tampered
     filter id."""
     scope = await _report_scope(db, caller, mine_only)
@@ -588,22 +587,33 @@ async def list_time_entries_report(
     if not service_lines_by_id:
         return []
 
-    # Pair membership part 1: current assignment, regardless of active status,
-    # scoped to the candidate service lines above.
-    assignment_stmt = select(
-        service_line_consultants.c.user_id, service_line_consultants.c.service_line_id
-    ).where(service_line_consultants.c.service_line_id.in_(service_lines_by_id.keys()))
+    # Pair membership part 1: pairs an hours save would be accepted for. These get a
+    # row even with nothing logged, so the period can be reviewed, filled in and locked.
+    # The same set drives is_assigned below, so what looks editable really is.
+    eligible_stmt = (
+        select(
+            service_line_consultants.c.user_id,
+            service_line_consultants.c.service_line_id,
+        )
+        .join(ServiceLine, ServiceLine.id == service_line_consultants.c.service_line_id)
+        .join(Project, Project.id == ServiceLine.project_id)
+        .join(User, User.id == service_line_consultants.c.user_id)
+        .where(
+            ServiceLine.id.in_(service_lines_by_id.keys()),
+            User.is_active.is_(True),
+            *_eligibility_filters(),
+        )
+    )
     if consultant_ids:
-        assignment_stmt = assignment_stmt.where(
+        eligible_stmt = eligible_stmt.where(
             service_line_consultants.c.user_id.in_(consultant_ids)
         )
-    assigned_pairs = {
-        (row[0], row[1]) for row in (await db.execute(assignment_stmt)).all()
+    eligible_pairs = {
+        (row[0], row[1]) for row in (await db.execute(eligible_stmt)).all()
     }
 
-    # Pair membership part 2: historical entries in the requested period, whether or
-    # not currently assigned: same "history stays visible" principle applied one
-    # level down from list_report_filters' consultant roster.
+    # Pair membership part 2: entries in the requested period, whether or not hours
+    # can still be saved on the pair: history stays visible.
     historical_stmt = (
         select(TimeEntry.user_id, TimeEntry.service_line_id)
         .where(
@@ -619,7 +629,7 @@ async def list_time_entries_report(
         (row[0], row[1]) for row in (await db.execute(historical_stmt)).all()
     }
 
-    pairs = assigned_pairs | historical_pairs
+    pairs = eligible_pairs | historical_pairs
     if not pairs:
         return []
 
@@ -652,25 +662,6 @@ async def list_time_entries_report(
         entries_by_pair[(entry.user_id, entry.service_line_id)].append(
             to_time_entry_out(entry, line, project)
         )
-
-    # is_assigned: the narrower, existing eligibility rule, see TimesheetReportRowOut's
-    # own docstring for why this is deliberately _eligibility_filters()-restricted,
-    # unlike the broader membership rule above.
-    assigned_eligible_stmt = (
-        select(
-            service_line_consultants.c.user_id,
-            service_line_consultants.c.service_line_id,
-        )
-        .join(ServiceLine, ServiceLine.id == service_line_consultants.c.service_line_id)
-        .join(Project, Project.id == ServiceLine.project_id)
-        .where(
-            ServiceLine.id.in_(service_lines_by_id.keys()),
-            *_eligibility_filters(),
-        )
-    )
-    eligible_pairs = {
-        (row[0], row[1]) for row in (await db.execute(assigned_eligible_stmt)).all()
-    }
 
     rows = []
     for user_id, service_line_id in pairs:

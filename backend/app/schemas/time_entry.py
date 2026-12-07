@@ -129,12 +129,12 @@ class TimesheetReportFiltersOut(BaseModel):
 class TimesheetReportRowOut(BaseModel):
     """One row of GET /time-entries/report: a (consultant, service_line) pair, not
     grouped by consultant. `is_assigned` is
-    deliberately the *narrower* existing eligibility rule (active project + active
-    service line + current assignment): the same one PUT /time-entries' per-item
-    handler already enforces before accepting an hours > 0 write: reused here so
-    the UI's Unassigned/read-only cell state always matches what an edit would
-    actually be accepted, even on a row that's visible because it's historical or a
-    since-closed-project assignment."""
+    deliberately the *narrower* existing eligibility rule (active consultant, current
+    assignment, active service line, project that is active and not deleted): the same
+    one PUT /time-entries' per-item handler enforces before accepting an hours > 0
+    write: reused here so the UI's Unassigned/read-only cell state always matches what
+    an edit would actually be accepted, even on a row that's visible only because it
+    has entries in the period."""
 
     user_id: uuid.UUID
     full_name: str
