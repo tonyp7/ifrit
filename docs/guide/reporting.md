@@ -73,7 +73,8 @@ stays.
 
 Click an unlocked cell and edit it exactly as a consultant does; it saves when you leave the cell.
 The entry then records you as the person who last changed it. You can edit rows of any project, but
-never a locked cell: unlock the period first.
+never a locked cell: unlock the period first. If someone else locked the day while your page was
+open, the cell returns to the stored value and a message names the consultant and the day.
 
 ## Lock and unlock
 
@@ -91,6 +92,8 @@ Things to know:
 - Locking also locks days with no hours, so nobody can add time to a finished period afterwards.
   Unlocking removes those empty placeholders again and leaves real hours untouched.
 - Hours are never changed by locking or unlocking.
+- A lock always wins over a change still being saved. If you type hours and click the row's lock
+  button straight away, your hours are saved first and then locked.
 - You can lock a consultant who has been deleted but is still on the line, so a leaver's last
   timesheet can be closed. Their row is read-only and only appears in periods with hours or locked
   days.

@@ -86,7 +86,11 @@ A locked cell takes precedence over an unassigned one.
 *Locked and unassigned cells cannot be edited.*
 
 A save can be refused if the day was locked or you were unassigned in the meantime. Other cells you
-changed are still saved independently.
+changed are still saved independently. A refused cell goes back to what it held before.
+
+If the day was locked while your page was open, your change is not kept: the cell shows what is
+stored, as a locked cell, and a message names the day and the hours it stays at. Other days locked
+at the same time may still look open until you edit them or reload the page.
 
 ## On a phone
 

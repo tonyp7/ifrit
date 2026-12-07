@@ -6,7 +6,13 @@ import { ApiError } from "@/api/client";
 import { setServiceLineLock, upsertTimeEntries } from "@/api/timeEntries";
 import { errorMessage } from "@/hooks/useTimesheetGrid";
 import { toDayKey } from "@/lib/timesheetDates";
+import { createPendingSaves } from "@/lib/pendingSaves";
 import { seedReportGrid } from "@/lib/timesheetGridSeed";
+import {
+  applySaveResult,
+  LOCKED_MESSAGE_DURATION_MS,
+  lockedRefusalMessage,
+} from "@/lib/timesheetSave";
 import {
   cellKey,
   formatHours,
@@ -14,7 +20,12 @@ import {
   normalizeHours,
   sumHours,
 } from "@/lib/timesheetHours";
-import type { EntryCell, ServiceLineRow, TimesheetReportRow } from "@/types/timesheet";
+import type {
+  EntryCell,
+  ServiceLineRow,
+  TimeEntryUpsertResult,
+  TimesheetReportRow,
+} from "@/types/timesheet";
 
 export interface UseReportGridOptions {
   days: Date[];
@@ -45,6 +56,7 @@ export function useReportGrid({ days, rows }: UseReportGridOptions) {
   // compares against to skip saves when nothing changed. A ref, not state: it must
   // not trigger renders and is only ever read from the blur handler.
   const focusValueRef = useRef<Record<string, string>>({});
+  const [pendingSaves] = useState(createPendingSaves);
   // Whether each (user_id, service_line_id) pair is currently assigned, per the
   // backend's narrower is_assigned rule (see TimesheetReportRowOut): what
   // isUnassignedInPeriod below reads, instead of computing eligibility
@@ -197,8 +209,7 @@ export function useReportGrid({ days, rows }: UseReportGridOptions) {
       return;
     }
 
-    const previous = entries[key]?.hours ?? "";
-    const corrected = normalizeHours(entries[key]?.hours ?? "", previous || "0");
+    const corrected = normalizeHours(entries[key]?.hours ?? "", baseline || "0");
 
     if (Number(corrected) === 0) {
       setEntries((prev) => {
@@ -215,16 +226,8 @@ export function useReportGrid({ days, rows }: UseReportGridOptions) {
     // tabbing through a consultant's row must not take over last_updated_by.
     if (isUnchangedHours(baseline, corrected)) return;
 
-    function revert() {
-      setEntries((prev) => {
-        const next = { ...prev };
-        if (previous && Number(previous) > 0) {
-          next[key] = { hours: previous, is_locked: false };
-        } else {
-          delete next[key];
-        }
-        return next;
-      });
+    function apply(result: TimeEntryUpsertResult | null) {
+      setEntries((prev) => applySaveResult(prev, key, result, baseline ?? ""));
     }
 
     try {
@@ -232,35 +235,33 @@ export function useReportGrid({ days, rows }: UseReportGridOptions) {
       // explicit user_id here, never omitted: Reporting never edits an implicit
       // "caller's own" entry the way My Timesheet does, every row has a known
       // owner.
-      const [result] = await upsertTimeEntries([
+      const request = upsertTimeEntries([
         { service_line_id: serviceLineId, date: dayKey, hours: corrected, user_id: userId },
       ]);
-      if (result.ok) {
-        setEntries((prev) => {
-          const next = { ...prev };
-          if (result.entry) {
-            next[key] = {
-              hours: formatHours(Number(result.entry.hours)),
-              is_locked: result.entry.is_locked,
-            };
-          } else {
-            delete next[key];
-          }
-          return next;
-        });
+      pendingSaves.track(`${userId}__${serviceLineId}`, request);
+      const [result] = await request;
+      apply(result);
+      if (result.ok) return;
+      if (result.error === "locked") {
+        const { title, description } = lockedRefusalMessage(
+          t,
+          result,
+          rows.find((row) => row.user_id === userId)?.full_name,
+        );
+        toast.error(title, { description, duration: LOCKED_MESSAGE_DURATION_MS });
       } else {
         toast.error(errorMessage(result.error, t));
-        revert();
       }
     } catch (err) {
       toast.error(err instanceof ApiError ? err.message : t("Failed to save time entry."));
-      revert();
+      apply(null);
     }
   }
 
   async function handleToggleLock(userId: string, serviceLineId: string) {
     const nextLocked = !isFullyLockedInPeriod(userId, serviceLineId);
     try {
+      await pendingSaves.settled(`${userId}__${serviceLineId}`);
       const updated = await setServiceLineLock({
         user_id: userId,
         service_line_id: serviceLineId,
