@@ -908,12 +908,15 @@ async def build_report_export(
         db, period_type, start_date, project_ids, consultant_ids, export_format
     )
 
+    # The builders are CPU-bound (a year-long report can take seconds), so they run in a
+    # worker thread: on the event loop they would stall every other request, logins included.
+    # They only read the rows already loaded above, never the database session.
     if export_format == "pdf":
-        file_bytes = _build_pdf(
-            rows, days, period_label, await _load_pdf_logo(db), export_unit
+        file_bytes = await asyncio.to_thread(
+            _build_pdf, rows, days, period_label, await _load_pdf_logo(db), export_unit
         )
     elif export_format == "xlsx":
-        file_bytes = _build_xlsx(rows, days, export_unit)
+        file_bytes = await asyncio.to_thread(_build_xlsx, rows, days, export_unit)
     else:
-        file_bytes = _build_csv(rows, export_unit)
+        file_bytes = await asyncio.to_thread(_build_csv, rows, export_unit)
     return file_bytes, filename, SUPPORTED_FORMATS[export_format]
