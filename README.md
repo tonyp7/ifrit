@@ -29,9 +29,9 @@
 | app/services/invoice\_service.py            |      469 |       13 |      144 |       15 |     95% |317, 452, 616, 730, 759, 786, 853, 919-\>927, 922, 1130, 1286, 1320-\>1322, 1336, 1353-1354, 1381-\>1383 |
 | app/services/project\_service.py            |      290 |        5 |       76 |        5 |     97% |279, 329, 359, 408, 433 |
 | app/services/report\_export\_service.py     |      388 |        4 |       98 |        7 |     98% |84-\>87, 102-\>100, 104, 126-\>123, 128, 854, 868 |
-| app/services/time\_entry\_service.py        |      179 |        4 |       60 |        6 |     96% |240-\>243, 469, 508-\>521, 583, 624, 681 |
+| app/services/time\_entry\_service.py        |      177 |        3 |       60 |        5 |     97% |240-\>243, 469, 508-\>521, 582, 672 |
 | app/services/user\_service.py               |      104 |        1 |       20 |        1 |     98% |       111 |
-| **TOTAL**                                   | **5166** |  **149** | **1056** |   **84** | **96%** |           |
+| **TOTAL**                                   | **5164** |  **148** | **1056** |   **83** | **96%** |           |
 
 53 files skipped due to complete coverage.
 
