@@ -154,6 +154,19 @@ the container is published, so read this before pulling the new image:
 - **Stopping.** `docker stop` now shuts the application down cleanly: requests in flight finish
   before the container exits.
 
+### Telling Ifrit about your reverse proxy
+
+Releases up to 3.0 counted every visitor behind a reverse proxy as the same client, so they all shared
+one sign-in limit. The fix is in the compose file, not in the application, so **pulling a new image is
+not enough**. If you keep your own compose file, add this under the `app` service's `environment:`:
+
+```yaml
+      FORWARDED_ALLOW_IPS: "127.0.0.1,${FORWARDED_ALLOW_IPS:-}"
+```
+
+Then add `FORWARDED_ALLOW_IPS=172.16.0.0/12` to your `.env` and run `docker compose up -d`. See
+[`FORWARDED_ALLOW_IPS`](configuration.md#forwarded_allow_ips) for other setups.
+
 ### Login emails that differ only by letter case
 
 Releases up to 3.0 treated `Bob@example.com` and `bob@example.com` as two different accounts. Later

@@ -42,6 +42,10 @@ services:
       MAX_UPLOAD_BYTES: ${MAX_UPLOAD_BYTES:?}
       # Optional, unlike the rest: the server's time zone for invoice dates and numbers.
       TZ: ${TZ:-UTC}
+      # Whose X-Forwarded-For header to believe, so the login limit counts each visitor
+      # separately. 127.0.0.1 is the nginx inside this container and must stay.
+      # Behind a reverse proxy, set FORWARDED_ALLOW_IPS to the range it connects from.
+      FORWARDED_ALLOW_IPS: "127.0.0.1,${FORWARDED_ALLOW_IPS:-}"
     volumes:
       - ifrit-storage:${STORAGE_ROOT:?}
     depends_on:
