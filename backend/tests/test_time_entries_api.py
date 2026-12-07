@@ -1,9 +1,15 @@
 import csv
 import io
+import uuid
 from datetime import date, datetime, timedelta
+from typing import Any
 
 import openpyxl
+import pytest
+from sqlalchemy import update
 
+from app.models.project import ServiceLine
+from app.models.user import User
 from tests.factories import create_company, create_currency, create_user
 
 
@@ -995,9 +1001,10 @@ async def test_override_respects_lock(client, db_session) -> None:
 # --- Reporting screen: GET /time-entries/report/filters and /report ---------------
 
 
-async def _close_project(client, project_id: str, *, pm_id: str) -> None:
-    """PATCH a project to status="closed", keeping its project_manager assignment:
-    used to exercise Reporting's "closed projects stay reachable" behavior."""
+async def _set_project_status(
+    client, project_id: str, status: str, *, pm_id: str
+) -> None:
+    """PATCH a project's status, keeping its project_manager assignment."""
     current = (await client.get(f"/api/projects/{project_id}")).json()
     response = await client.patch(
         f"/api/projects/{project_id}",
@@ -1007,11 +1014,16 @@ async def _close_project(client, project_id: str, *, pm_id: str) -> None:
             "client_company_id": current["client_company_id"],
             "invoicing_currency": current["invoicing_currency"],
             "project_type": current["project_type"],
-            "status": "closed",
+            "status": status,
             "project_manager_ids": [pm_id],
         },
     )
     assert response.status_code == 200
+
+
+async def _close_project(client, project_id: str, *, pm_id: str) -> None:
+    """Used to exercise Reporting's "closed projects stay reachable" behavior."""
+    await _set_project_status(client, project_id, "closed", pm_id=pm_id)
 
 
 async def test_report_filters_requires_project_manager_role(client, db_session) -> None:
@@ -1249,6 +1261,175 @@ async def test_report_is_assigned_false_on_closed_project(client, db_session) ->
     # a closed project, so the UI's read-only signal has to agree.
     assert rows[0]["entries"][0]["hours"] == "3.00"
     assert rows[0]["is_assigned"] is False
+
+
+# Each of these makes an hours save on the pair fail while leaving the assignment in place.
+_NO_LONGER_FILLABLE = [
+    "deactivated_consultant",
+    "deleted_project",
+    "draft_project",
+    "closed_project",
+    "inactive_service_line",
+]
+
+
+async def _make_unfillable(
+    client,
+    db_session,
+    state: str,
+    *,
+    project_id: str,
+    service_line_id: str,
+    consultant_id: str,
+    pm_id: str,
+) -> None:
+    await _login_as(client, "project_admin@example.com", "project_admin-pw")
+    if state == "deactivated_consultant":
+        await db_session.execute(
+            update(User)
+            .where(User.id == uuid.UUID(consultant_id))
+            .values(is_active=False)
+        )
+        await db_session.commit()
+    elif state == "inactive_service_line":
+        await db_session.execute(
+            update(ServiceLine)
+            .where(ServiceLine.id == uuid.UUID(service_line_id))
+            .values(is_active=False)
+        )
+        await db_session.commit()
+    elif state == "deleted_project":
+        response = await client.post(f"/api/projects/{project_id}/deactivate")
+        assert response.status_code == 204
+    else:
+        status = state.removesuffix("_project")
+        await _set_project_status(client, project_id, status, pm_id=pm_id)
+
+
+async def _august_report(client, **params) -> list[dict[str, Any]]:
+    await _login_as(client, "pm@example.com")
+    response = await client.get(
+        "/api/time-entries/report",
+        params={"start_date": "2026-08-01", "end_date": "2026-08-31", **params},
+    )
+    assert response.status_code == 200
+    return response.json()["items"]
+
+
+@pytest.mark.parametrize("state", _NO_LONGER_FILLABLE)
+async def test_report_omits_an_empty_row_nobody_can_fill_in(
+    client, db_session, state
+) -> None:
+    await _login_manager_first(client, db_session)
+    (
+        project_id,
+        service_line_id,
+        consultant_id,
+        pm_id,
+    ) = await _setup_project_with_consultant_and_pm(
+        client,
+        db_session,
+        consultant_name_id="c@example.com",
+        pm_name_id="pm@example.com",
+    )
+    # Hours in July only: August must not inherit a row from them.
+    await _login_as(client, "c@example.com")
+    saved = await client.put(
+        "/api/time-entries",
+        json=[{"service_line_id": service_line_id, "date": "2026-07-05", "hours": "3"}],
+    )
+    assert saved.status_code == 200
+    await _make_unfillable(
+        client,
+        db_session,
+        state,
+        project_id=project_id,
+        service_line_id=service_line_id,
+        consultant_id=consultant_id,
+        pm_id=pm_id,
+    )
+
+    assert await _august_report(client) == []
+    assert await _august_report(client, consultant_ids=consultant_id) == []
+    assert await _august_report(client, statuses=["draft", "closed"]) == []
+
+
+@pytest.mark.parametrize("state", _NO_LONGER_FILLABLE)
+async def test_report_keeps_a_row_with_hours_read_only(
+    client, db_session, state
+) -> None:
+    await _login_manager_first(client, db_session)
+    (
+        project_id,
+        service_line_id,
+        consultant_id,
+        pm_id,
+    ) = await _setup_project_with_consultant_and_pm(
+        client,
+        db_session,
+        consultant_name_id="c@example.com",
+        pm_name_id="pm@example.com",
+    )
+    await _login_as(client, "c@example.com")
+    saved = await client.put(
+        "/api/time-entries",
+        json=[{"service_line_id": service_line_id, "date": "2026-08-05", "hours": "3"}],
+    )
+    assert saved.status_code == 200
+    await _make_unfillable(
+        client,
+        db_session,
+        state,
+        project_id=project_id,
+        service_line_id=service_line_id,
+        consultant_id=consultant_id,
+        pm_id=pm_id,
+    )
+
+    rows = await _august_report(client)
+    assert len(rows) == 1
+    assert rows[0]["user_id"] == consultant_id
+    assert rows[0]["entries"][0]["hours"] == "3.00"
+    assert rows[0]["is_assigned"] is False
+
+
+async def test_report_keeps_a_locked_empty_period_so_it_can_be_unlocked(
+    client, db_session
+) -> None:
+    await _login_manager_first(client, db_session)
+    (
+        project_id,
+        service_line_id,
+        consultant_id,
+        pm_id,
+    ) = await _setup_project_with_consultant_and_pm(
+        client,
+        db_session,
+        consultant_name_id="c@example.com",
+        pm_name_id="pm@example.com",
+    )
+    lock = {
+        "user_id": consultant_id,
+        "service_line_id": service_line_id,
+        "start_date": "2026-08-01",
+        "end_date": "2026-08-31",
+    }
+    await _login_as(client, "pm@example.com")
+    response = await client.put("/api/time-entries/lock", json={**lock, "locked": True})
+    assert response.status_code == 200
+    await _login_as(client, "project_admin@example.com", "project_admin-pw")
+    await _close_project(client, project_id, pm_id=pm_id)
+
+    rows = await _august_report(client)
+    assert len(rows) == 1
+    assert len(rows[0]["entries"]) == 31
+    assert all(entry["is_locked"] for entry in rows[0]["entries"])
+
+    response = await client.put(
+        "/api/time-entries/lock", json={**lock, "locked": False}
+    )
+    assert response.status_code == 200
+    assert await _august_report(client) == []
 
 
 async def test_report_filters_narrow_by_consultant_project_and_status(
