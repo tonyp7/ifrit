@@ -74,6 +74,29 @@ server {
     The nginx in front of Ifrit is the one that speaks HTTP/2 to your visitors, because of the `http2 on;` line above. The Ifrit container itself only listens on plain HTTP. Keep that nginx's package up to date with your operating system's security updates, and remove `http2 on;` until you have applied an update that fixes a reported HTTP/2 flaw.
 
 
+## Check the visitor's address
+
+Ifrit needs [`FORWARDED_ALLOW_IPS`](configuration.md#forwarded_allow_ips) to include the address your
+reverse proxy connects from. The proxy must also send `X-Forwarded-For`, as the configuration above
+does. To check, load the sign-in page from your own computer and look at the application's log:
+
+```shell
+docker compose logs app
+```
+
+The lines starting with `INFO:` should show **your** address:
+
+```text
+INFO:     203.0.113.10:0 - "GET /api/information-banner HTTP/1.1" 200 OK
+```
+
+If they show an address such as `172.19.0.1` instead, the setting does not cover your proxy, or the
+`app` service of your compose file does not pass the variable (setting it only in `.env` is not
+enough). The other lines of that log, which start with an address and a date, come from the web server
+inside the container and always show the proxy: that is expected.
+
+With a second proxy in front of the first, such as a CDN, its addresses have to be listed too.
+
 ## Traefik
 
 Untested

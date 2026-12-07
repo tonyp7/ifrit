@@ -40,6 +40,7 @@ by an administrator, see [Settings you change in the application](#settings-you-
 | [`REFRESH_TOKEN_EXPIRE_MINUTES`](#sessions-and-security) | Security | `10080` | How long a session lasts without activity. |
 | [`CORS_ORIGINS`](#sessions-and-security) | Security | `["https://ifrit.mydomain.com"]` | Origins the application is served from. |
 | [`COOKIE_SECURE`](#sessions-and-security) | Security | `true` | Makes session cookies HTTPS-only. |
+| [`FORWARDED_ALLOW_IPS`](#forwarded_allow_ips) | Security | `172.16.0.0/12` | Where your reverse proxy connects from, so each visitor has their own login limit. |
 | [`SEED_ADMIN_EMAIL`](#bootstrap-administrator) | Bootstrap | `admin@your-company.example` | Sign-in of the first administrator. |
 | [`SEED_ADMIN_PASSWORD`](#bootstrap-administrator) | Bootstrap | a long random value | Password of the first administrator. |
 | [`STORAGE_ROOT`](#uploads) | Uploads | `/app/storage` | Where uploaded files are kept. |
@@ -91,6 +92,7 @@ they are signed, how long they last, and where they may be used.
 | `REFRESH_TOKEN_EXPIRE_MINUTES` | `10080` | How long a session survives. 10080 minutes is 7 days; after that the user signs in again. |
 | `CORS_ORIGINS` | `["https://ifrit.mydomain.com"]` | The exact origin or origins the application is reached on. |
 | `COOKIE_SECURE` | `true` | Whether session cookies carry the `Secure` flag. |
+| `FORWARDED_ALLOW_IPS` | `172.16.0.0/12` | The reverse proxy whose report of the visitor's address is believed. |
 
 ### `JWT_SECRET_KEY`
 
@@ -149,6 +151,27 @@ Leaving it `false` behind a TLS-terminating proxy sends session cookies without 
 
 A user's sessions end immediately when they sign out, when an administrator resets their password,
 and when their account is deactivated.
+
+### `FORWARDED_ALLOW_IPS`
+
+Ifrit allows 10 sign-in attempts a minute from each address, and logs the address of every failed
+one. Behind a reverse proxy it only learns the visitor's address if it is told to believe that proxy.
+Otherwise **all visitors share one limit**, and anyone sending 10 wrong passwords a minute stops
+everybody from signing in.
+
+Set it to the range your proxy reaches the container from, as addresses or CIDR ranges separated by
+commas. With a proxy on the same host in front of Docker, `172.16.0.0/12` covers the usual Docker
+networks. The compose files add `127.0.0.1`, the web server inside the container, by themselves.
+
+- **Behind a reverse proxy:** keep the value from `.env.example`. The two examples with nginx use it
+  even when the variable is missing.
+- **Browsers connect to Ifrit directly:** leave it empty (`FORWARDED_ALLOW_IPS=`). Otherwise, on some
+  setups, a visitor could claim another address and get round the limit.
+- **Never use `*`.** It lets every visitor choose their own address.
+- Visitors whose own address is inside the range, as on some company networks, could do the same. Use
+  your Docker network's exact range instead; `docker network inspect <name>` shows it.
+
+[Check that it works](reverse-proxy.md#check-the-visitors-address).
 
 ## Bootstrap administrator
 
