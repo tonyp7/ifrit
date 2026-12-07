@@ -1,5 +1,12 @@
 import uuid
+from contextlib import nullcontext
 
+import pytest
+from sqlalchemy import select
+
+from app.core.config import settings
+from app.models.user import User
+from scripts import seed_admin as seed_admin_script
 from tests.factories import create_user, ensure_role
 
 
@@ -797,3 +804,173 @@ async def test_list_users_unknown_sort_by_falls_back_to_default(
     # create_user factory default, or whatever _login_admin's own account is named)
     # sorts wherever it falls alphabetically; just check Amy comes before Zoe.
     assert names.index("Amy") < names.index("Zoe")
+
+
+def _user_payload(name_id: str, *, is_sso: bool = False) -> dict[str, object]:
+    payload: dict[str, object] = {
+        "full_name": "Identity Test",
+        "name_id": name_id,
+        "is_sso": is_sso,
+        "roles": ["consultant"],
+    }
+    if not is_sso:
+        payload["password"] = "a-strong-password-123"
+    return payload
+
+
+async def _admin_with_consultant_role(client, db_session) -> None:
+    await _login_admin(client, db_session)
+    await ensure_role(db_session, "consultant")
+
+
+@pytest.mark.parametrize(
+    "name_id",
+    ["john.doe", "@b.co", "a b@c.com", "John <a@b.co>", "a@b..co", "x" * 251 + "@b.co"],
+)
+async def test_local_user_identity_must_be_an_email(
+    client, db_session, name_id
+) -> None:
+    await _admin_with_consultant_role(client, db_session)
+
+    response = await client.post("/api/users", json=_user_payload(name_id))
+
+    assert response.status_code == 422
+
+
+async def test_over_long_sso_identity_is_rejected(client, db_session) -> None:
+    await _admin_with_consultant_role(client, db_session)
+
+    response = await client.post(
+        "/api/users", json=_user_payload("x" * 256, is_sso=True)
+    )
+
+    assert response.status_code == 422
+
+
+@pytest.mark.parametrize(
+    ("name_id", "is_sso", "stored"),
+    [
+        ("admin@localhost", False, "admin@localhost"),
+        ("josé@exämple.com", False, "josé@exämple.com"),
+        ("  Bob@X.com ", False, "Bob@X.com"),
+        ("  CORP\\jdoe ", True, "CORP\\jdoe"),
+    ],
+)
+async def test_identity_is_stored_trimmed_with_its_case(
+    client, db_session, name_id, is_sso, stored
+) -> None:
+    await _admin_with_consultant_role(client, db_session)
+
+    response = await client.post(
+        "/api/users", json=_user_payload(name_id, is_sso=is_sso)
+    )
+
+    assert response.status_code == 201
+    assert response.json()["name_id"] == stored
+
+
+@pytest.mark.parametrize(
+    ("existing", "duplicate"),
+    [
+        ("bob@x.com", "Bob@X.com"),
+        ("josé@x.com", "josé@x.com"),
+        ("JOSÉ@x.com", "josé@x.com"),
+    ],
+)
+async def test_identity_differing_only_in_case_or_encoding_is_a_duplicate(
+    client, db_session, existing, duplicate
+) -> None:
+    await _admin_with_consultant_role(client, db_session)
+    first = await client.post("/api/users", json=_user_payload(existing))
+    assert first.status_code == 201
+
+    response = await client.post("/api/users", json=_user_payload(duplicate))
+
+    assert response.status_code == 409
+
+
+async def test_renaming_to_another_users_identity_in_another_case_conflicts(
+    client, db_session
+) -> None:
+    await _admin_with_consultant_role(client, db_session)
+    await client.post("/api/users", json=_user_payload("bob@x.com"))
+    other = await client.post("/api/users", json=_user_payload("carol@x.com"))
+
+    response = await client.patch(
+        f"/api/users/{other.json()['id']}",
+        json={
+            "full_name": "Carol",
+            "name_id": "BOB@x.com",
+            "is_sso": False,
+            "roles": ["consultant"],
+        },
+    )
+
+    assert response.status_code == 409
+
+
+async def test_changing_only_the_case_of_an_identity_is_saved(
+    client, db_session
+) -> None:
+    await _admin_with_consultant_role(client, db_session)
+    created = await client.post("/api/users", json=_user_payload("bob@x.com"))
+
+    response = await client.patch(
+        f"/api/users/{created.json()['id']}",
+        json={
+            "full_name": "Bob",
+            "name_id": "Bob@X.com",
+            "is_sso": False,
+            "roles": ["consultant"],
+        },
+    )
+
+    assert response.status_code == 200
+    assert response.json()["name_id"] == "Bob@X.com"
+
+
+async def test_deactivated_identity_can_be_reused_in_another_case(
+    client, db_session
+) -> None:
+    await _admin_with_consultant_role(client, db_session)
+    created = await client.post("/api/users", json=_user_payload("bob@x.com"))
+    deactivated = await client.post(f"/api/users/{created.json()['id']}/deactivate")
+    assert deactivated.status_code == 204
+
+    response = await client.post("/api/users", json=_user_payload("Bob@x.com"))
+
+    assert response.status_code == 201
+    assert response.json()["id"] != created.json()["id"]
+
+
+async def test_switching_sso_to_local_requires_an_email_identity(
+    client, db_session
+) -> None:
+    await _admin_with_consultant_role(client, db_session)
+    created = await client.post("/api/users", json=_user_payload("jdoe", is_sso=True))
+
+    response = await client.patch(
+        f"/api/users/{created.json()['id']}",
+        json=_user_payload("jdoe"),
+    )
+
+    assert response.status_code == 422
+
+
+async def test_seed_admin_finds_the_account_whatever_its_case(
+    db_session, monkeypatch
+) -> None:
+    for role in ("administrator", "manager", "billing"):
+        await ensure_role(db_session, role)
+    monkeypatch.setattr(
+        seed_admin_script, "async_session_factory", lambda: nullcontext(db_session)
+    )
+    monkeypatch.setattr(settings, "seed_admin_email", " Admin@Example.com ")
+    monkeypatch.setattr(settings, "seed_admin_password", "a-strong-password-123")
+    await seed_admin_script.seed_admin()
+    monkeypatch.setattr(settings, "seed_admin_email", "admin@example.COM")
+
+    await seed_admin_script.seed_admin()
+
+    names = (await db_session.execute(select(User.name_id))).scalars().all()
+    assert names == ["Admin@Example.com"]

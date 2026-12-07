@@ -18,12 +18,13 @@ import asyncio
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy.orm import selectinload
 
 from app.auth.security import hash_password
 from app.core.config import settings
 from app.core.db import async_session_factory
+from app.core.identity import normalize_identity
 from app.models.user import Role, User
+from app.services.user_service import get_user_by_name_id
 
 _BOOTSTRAP_ROLE_NAMES = ["administrator", "manager", "billing"]
 
@@ -46,15 +47,7 @@ async def _bootstrap_roles(db: AsyncSession) -> list[Role]:
 async def seed_admin() -> None:
     async with async_session_factory() as db:
         roles = await _bootstrap_roles(db)
-        existing = (
-            await db.execute(
-                select(User)
-                .options(selectinload(User.roles))
-                .where(
-                    User.name_id == settings.seed_admin_email, User.is_active.is_(True)
-                )
-            )
-        ).scalar_one_or_none()
+        existing = await get_user_by_name_id(db, settings.seed_admin_email)
 
         if existing is not None:
             held = {role.name for role in existing.roles}
@@ -73,7 +66,7 @@ async def seed_admin() -> None:
             return
 
         user = User(
-            name_id=settings.seed_admin_email,
+            name_id=normalize_identity(settings.seed_admin_email),
             hashed_password=hash_password(settings.seed_admin_password),
             full_name="Default Administrator",
             roles=roles,

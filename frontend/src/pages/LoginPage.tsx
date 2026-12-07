@@ -72,10 +72,17 @@ export function LoginPage() {
             <FieldGroup>
               <Field data-invalid={!!errors.email}>
                 <FieldLabel htmlFor="email">{t("Email")}</FieldLabel>
+                {/* Not type="email": the browser would rewrite a Unicode domain into its
+                    ASCII form before sending it, which then matches no account. The text
+                    field needs telling not to capitalize or correct an address. */}
                 <Input
                   id="email"
-                  type="email"
+                  type="text"
+                  inputMode="email"
                   autoComplete="email"
+                  autoCapitalize="none"
+                  autoCorrect="off"
+                  spellCheck={false}
                   aria-invalid={!!errors.email}
                   {...register("email")}
                 />

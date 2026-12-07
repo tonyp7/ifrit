@@ -28,6 +28,7 @@ import { Spinner } from "@/components/ui/spinner";
 import { Switch } from "@/components/ui/switch";
 import { PasswordStrengthMeter } from "@/components/users/PasswordStrengthMeter";
 import { useAuth } from "@/hooks/useAuth";
+import { isInvalidLocalIdentity } from "@/lib/loginIdentity";
 import { ROLE_LABELS, type Role, type User } from "@/types/user";
 
 const ALL_ROLES: Role[] = ["administrator", "manager", "consultant", "billing"];
@@ -82,6 +83,13 @@ export function UserFormPage() {
           password: z.string(),
         })
         .superRefine((values, ctx) => {
+          if (values.name_id && isInvalidLocalIdentity(values.name_id, values.is_sso)) {
+            ctx.addIssue({
+              code: "custom",
+              path: ["name_id"],
+              message: t("Enter a valid email address"),
+            });
+          }
           const passwordRequired = isNew ? !values.is_sso : originalIsSso && !values.is_sso;
           if (!passwordRequired) return;
           if (values.password.length < 12) {

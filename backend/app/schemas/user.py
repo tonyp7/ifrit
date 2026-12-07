@@ -2,6 +2,11 @@ import uuid
 
 from pydantic import BaseModel, Field, model_validator
 
+from app.core.identity import (
+    MAX_IDENTITY_LENGTH,
+    is_valid_email,
+    normalize_identity,
+)
 from app.models.user import ThemePreference
 
 PASSWORD_MIN_LENGTH = 12
@@ -16,6 +21,18 @@ def _check_password_value(password: str) -> None:
         # exactly this policy's "all printable characters, including spaces and
         # Unicode/emoji" rule.
         raise ValueError("Password must only contain printable characters")
+
+
+def _check_identity(value: str, *, is_sso: bool) -> str:
+    identity = normalize_identity(value)
+    if not identity:
+        raise ValueError("name_id must not be empty")
+    if len(identity) > MAX_IDENTITY_LENGTH:
+        raise ValueError(f"name_id must be at most {MAX_IDENTITY_LENGTH} characters")
+    # An SSO identity is whatever the identity provider asserts, not necessarily an address.
+    if not is_sso and not is_valid_email(identity):
+        raise ValueError("name_id must be a valid email address")
+    return identity
 
 
 class UserOut(BaseModel):
@@ -48,8 +65,7 @@ class UserCreate(BaseModel):
     def check_fields(self) -> UserCreate:
         if not self.full_name.strip():
             raise ValueError("full_name must not be empty")
-        if not self.name_id.strip():
-            raise ValueError("name_id must not be empty")
+        self.name_id = _check_identity(self.name_id, is_sso=self.is_sso)
         if not set(self.roles).issubset(VALID_ROLES):
             raise ValueError(f"roles must be a subset of {sorted(VALID_ROLES)}")
         if self.password is not None:
@@ -81,8 +97,7 @@ class UserUpdate(BaseModel):
     def check_fields(self) -> UserUpdate:
         if not self.full_name.strip():
             raise ValueError("full_name must not be empty")
-        if not self.name_id.strip():
-            raise ValueError("name_id must not be empty")
+        self.name_id = _check_identity(self.name_id, is_sso=self.is_sso)
         if not set(self.roles).issubset(VALID_ROLES):
             raise ValueError(f"roles must be a subset of {sorted(VALID_ROLES)}")
         if self.password is not None:
