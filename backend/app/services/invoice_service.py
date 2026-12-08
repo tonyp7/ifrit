@@ -777,8 +777,14 @@ async def get_invoice(db: AsyncSession, invoice_id: uuid.UUID) -> Invoice | None
 
 
 async def update_invoice(
-    db: AsyncSession, invoice: Invoice, data: InvoiceWrite
-) -> Invoice:
+    db: AsyncSession, invoice_id: uuid.UUID, data: InvoiceWrite
+) -> Invoice | None:
+    """Saves a draft. None when the invoice does not exist."""
+    # Locked before anything is read: an issue under way finishes first, and the status
+    # checked is the one it left behind.
+    invoice = await _locked(db, invoice_id)
+    if invoice is None:
+        return None
     if invoice.status != "draft":
         raise InvoiceNotDraftError()
     project = await db.get(Project, data.project_id)
@@ -793,13 +799,20 @@ async def update_invoice(
     return invoice
 
 
-async def delete_invoice(db: AsyncSession, invoice: Invoice) -> None:
+async def delete_invoice(db: AsyncSession, invoice_id: uuid.UUID) -> bool:
+    """Removes a draft. False when the invoice does not exist."""
+    # Locked for the same reason as in update_invoice: deleting an invoice issued a moment
+    # ago would leave a hole in the numbering.
+    invoice = await _locked(db, invoice_id)
+    if invoice is None:
+        return False
     if invoice.status != "draft":
         raise InvoiceNotDraftError()
     # A draft has no number and nothing refers to it, so removing it (its lines and
     # references cascade) loses nothing.
     await db.execute(delete(Invoice).where(Invoice.id == invoice.id))
     await db.commit()
+    return True
 
 
 def to_write(invoice: Invoice) -> InvoiceWrite:
@@ -1207,7 +1220,8 @@ async def issue_preview(
 
 async def _locked(db: AsyncSession, invoice_id: uuid.UUID) -> Invoice | None:
     """The invoice, its row locked until the transaction ends, so two requests cannot
-    issue or void it at once."""
+    change, issue, void or delete it at once. Its values are read afresh even when this
+    session loaded it earlier: a status read before the lock may no longer be true."""
     return (
         await db.execute(
             select(Invoice)
@@ -1218,6 +1232,7 @@ async def _locked(db: AsyncSession, invoice_id: uuid.UUID) -> Invoice | None:
             )
             .where(Invoice.id == invoice_id)
             .with_for_update(of=Invoice)
+            .execution_options(populate_existing=True)
         )
     ).scalar_one_or_none()
 

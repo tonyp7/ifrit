@@ -80,6 +80,7 @@ import {
 import { prefillReferences } from "@/lib/invoiceReferences";
 import { subtotal } from "@/lib/invoiceMath";
 import { downloadBlob } from "@/lib/download";
+import { hasLeftDraft } from "@/lib/invoiceDraft";
 import { canDownloadPdf, isPdfUnavailable } from "@/lib/invoicePdf";
 import { openPdfPreview, previewErrorMessage } from "@/lib/pdfPreview";
 import { computeTaxes } from "@/lib/invoiceTaxes";
@@ -357,11 +358,25 @@ export function InvoiceFormPage() {
       }
       return saved;
     } catch (err) {
-      setFormError(err instanceof ApiError ? err.message : t("Failed to save the draft."));
+      const message = err instanceof ApiError ? err.message : t("Failed to save the draft.");
+      if (invoiceId && (await hasLeftDraft(err, () => getInvoice(invoiceId)))) {
+        showAsItNowIs(message);
+      } else {
+        setFormError(message);
+      }
       return null;
     } finally {
       setBusy(null);
     }
+  }
+
+  // Someone else issued the draft: it can no longer be edited here, so show what it became.
+  // The reason is a toast, which stays readable while the form turns read-only.
+  function showAsItNowIs(reason: string) {
+    toast.error(reason);
+    setConfirmDelete(false);
+    setIssueOpen(false);
+    setReloadToken((n) => n + 1);
   }
 
   async function onSubmit(values: InvoiceFormValues) {
@@ -484,9 +499,14 @@ export function InvoiceFormPage() {
       toast.success(t("Draft deleted"));
       navigate("/invoices");
     } catch (err) {
-      setFormError(err instanceof ApiError ? err.message : t("Failed to delete the draft."));
+      const message = err instanceof ApiError ? err.message : t("Failed to delete the draft.");
+      if (await hasLeftDraft(err, () => getInvoice(invoiceId))) {
+        showAsItNowIs(message);
+      } else {
+        setFormError(message);
+        setConfirmDelete(false);
+      }
       setBusy(null);
-      setConfirmDelete(false);
     }
   }
 

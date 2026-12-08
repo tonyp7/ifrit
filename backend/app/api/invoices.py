@@ -270,9 +270,8 @@ async def get_invoice(
 async def update_invoice(
     invoice_id: uuid.UUID, payload: InvoiceWrite, db: AsyncSession = Depends(get_db)
 ) -> InvoiceDetail:
-    invoice = await _get_invoice_or_404(db, invoice_id)
     try:
-        await invoice_service.update_invoice(db, invoice, payload)
+        updated = await invoice_service.update_invoice(db, invoice_id, payload)
     except InvoiceNotDraftError as err:
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT, detail=_NOT_DRAFT
@@ -285,6 +284,10 @@ async def update_invoice(
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(err)
         ) from err
+    if updated is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail="Invoice not found"
+        )
     return await invoice_service.to_detail(
         db, await _get_invoice_or_404(db, invoice_id)
     )
@@ -294,13 +297,16 @@ async def update_invoice(
 async def delete_invoice(
     invoice_id: uuid.UUID, db: AsyncSession = Depends(get_db)
 ) -> None:
-    invoice = await _get_invoice_or_404(db, invoice_id)
     try:
-        await invoice_service.delete_invoice(db, invoice)
+        deleted = await invoice_service.delete_invoice(db, invoice_id)
     except InvoiceNotDraftError as err:
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT, detail=_NOT_DRAFT
         ) from err
+    if not deleted:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail="Invoice not found"
+        )
 
 
 @router.post(
