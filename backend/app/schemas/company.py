@@ -2,7 +2,7 @@ import re
 import uuid
 from datetime import date, datetime
 
-from pydantic import BaseModel, model_validator
+from pydantic import BaseModel, Field, model_validator
 
 from app.models.company import (
     AccountScheme,
@@ -12,6 +12,15 @@ from app.models.company import (
 )
 
 SCHEME_ID_REQUIRED_TYPES = {"legal_registration", "peppol_participant"}
+
+# What the database columns hold: a longer value would fail there, as a server error,
+# instead of being refused as invalid input.
+_TEXT_MAX = 255
+_LEGAL_FORM_MAX = 50
+_SCHEME_ID_MAX = 10
+_POSTAL_ZONE_MAX = 20
+_SUBDIVISION_MAX = 100
+_ACCOUNT_IDENTIFIER_MAX = 64
 
 # Shape only: country, check digits, then 11 to 30 letters or digits. The per-country
 # length is not checked (it is a table to keep current); the checksum below is what
@@ -31,6 +40,13 @@ def is_valid_iban(value: str) -> bool:
     return int("".join(str(int(char, 36)) for char in rearranged)) % 97 == 1
 
 
+def _check_length(name: str, value: str | None, limit: int) -> None:
+    """For values that are trimmed before being stored: the limit is on what is kept, so
+    surrounding spaces never get a value refused."""
+    if value is not None and len(value) > limit:
+        raise ValueError(f"{name} must be at most {limit} characters")
+
+
 def _blank_to_none(value: str | None) -> str | None:
     if value is None:
         return None
@@ -40,9 +56,9 @@ def _blank_to_none(value: str | None) -> str | None:
 
 class CompanyWrite(BaseModel):
     is_vendor: bool = False
-    legal_name: str
-    trading_name: str | None = None
-    legal_form: str | None = None
+    legal_name: str = Field(max_length=_TEXT_MAX)
+    trading_name: str | None = Field(default=None, max_length=_TEXT_MAX)
+    legal_form: str | None = Field(default=None, max_length=_LEGAL_FORM_MAX)
     country_of_registration: str
 
     @model_validator(mode="after")
@@ -72,8 +88,8 @@ class CompanyListResponse(BaseModel):
 
 class PartyIdentifierWrite(BaseModel):
     id_type: IdentifierType
-    scheme_id: str | None = None
-    id_value: str
+    scheme_id: str | None = Field(default=None, max_length=_SCHEME_ID_MAX)
+    id_value: str = Field(max_length=_TEXT_MAX)
     is_primary: bool = False
     valid_from: date | None = None
     valid_to: date | None = None
@@ -100,12 +116,12 @@ class PartyIdentifierOut(BaseModel):
 
 class AddressWrite(BaseModel):
     address_type: AddressType
-    line1: str
-    line2: str | None = None
-    line3: str | None = None
-    city: str
-    postal_zone: str | None = None
-    country_subdivision: str | None = None
+    line1: str = Field(max_length=_TEXT_MAX)
+    line2: str | None = Field(default=None, max_length=_TEXT_MAX)
+    line3: str | None = Field(default=None, max_length=_TEXT_MAX)
+    city: str = Field(max_length=_TEXT_MAX)
+    postal_zone: str | None = Field(default=None, max_length=_POSTAL_ZONE_MAX)
+    country_subdivision: str | None = Field(default=None, max_length=_SUBDIVISION_MAX)
     country_code: str
     is_primary: bool = False
     valid_from: date | None = None
@@ -156,6 +172,15 @@ class BankAddress(BaseModel):
         self.line3 = _blank_to_none(self.line3)
         self.postal_zone = _blank_to_none(self.postal_zone)
         self.country_subdivision = _blank_to_none(self.country_subdivision)
+        for name, value, limit in (
+            ("line1", self.line1, _TEXT_MAX),
+            ("line2", self.line2, _TEXT_MAX),
+            ("line3", self.line3, _TEXT_MAX),
+            ("city", self.city, _TEXT_MAX),
+            ("postal_zone", self.postal_zone, _POSTAL_ZONE_MAX),
+            ("country_subdivision", self.country_subdivision, _SUBDIVISION_MAX),
+        ):
+            _check_length(f"bank_address.{name}", value, limit)
         if not self.line1:
             raise ValueError("bank_address.line1 must not be empty")
         if not self.city:
@@ -197,6 +222,11 @@ class PayeeAccountWrite(BaseModel):
             raise ValueError("a SEPA credit transfer requires an IBAN")
         self.account_name = _blank_to_none(self.account_name)
         self.bank_name = _blank_to_none(self.bank_name)
+        _check_length(
+            "account_identifier", self.account_identifier, _ACCOUNT_IDENTIFIER_MAX
+        )
+        _check_length("account_name", self.account_name, _TEXT_MAX)
+        _check_length("bank_name", self.bank_name, _TEXT_MAX)
         self.currency_code = self.currency_code.strip().upper()
         bic = _blank_to_none(self.bic)
         if bic is not None:

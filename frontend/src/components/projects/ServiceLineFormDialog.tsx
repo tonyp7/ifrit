@@ -252,7 +252,7 @@ export function ServiceLineFormDialog({
         <form onSubmit={handleSubmit(onSubmit)} className="flex flex-col gap-4">
           <div className="flex flex-col gap-2">
             <Label htmlFor="name">{t("Name")}</Label>
-            <Input id="name" {...register("name")} />
+            <Input id="name" maxLength={255} {...register("name")} />
           </div>
 
           <div className="grid grid-cols-2 gap-4">

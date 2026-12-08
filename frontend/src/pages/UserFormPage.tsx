@@ -218,6 +218,7 @@ export function UserFormPage() {
                 <Input
                   id="full_name"
                   aria-invalid={!!errors.full_name}
+                  maxLength={255}
                   {...register("full_name")}
                 />
                 <FieldError errors={errors.full_name && [errors.full_name]} />
@@ -225,7 +226,12 @@ export function UserFormPage() {
 
               <Field data-invalid={!!errors.name_id}>
                 <FieldLabel htmlFor="name_id">{t("Login identity")}</FieldLabel>
-                <Input id="name_id" aria-invalid={!!errors.name_id} {...register("name_id")} />
+                <Input
+                  id="name_id"
+                  aria-invalid={!!errors.name_id}
+                  maxLength={255}
+                  {...register("name_id")}
+                />
                 <FieldError errors={errors.name_id && [errors.name_id]} />
               </Field>
 

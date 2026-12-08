@@ -205,6 +205,7 @@ export function PayeeAccountFields({
               <Input
                 id="payee_account_identifier"
                 aria-invalid={!!payeeErrors?.account_identifier}
+                maxLength={64}
                 {...register("payee.account_identifier")}
               />
               {payeeErrors?.account_identifier && (
@@ -217,7 +218,11 @@ export function PayeeAccountFields({
               <Label htmlFor="payee_account_name">
                 {t("Account name", { ns: "company" })}
               </Label>
-              <Input id="payee_account_name" {...register("payee.account_name")} />
+              <Input
+                id="payee_account_name"
+                maxLength={255}
+                {...register("payee.account_name")}
+              />
             </div>
           </div>
 
@@ -266,7 +271,7 @@ export function PayeeAccountFields({
 
           <div className="flex flex-col gap-2">
             <Label htmlFor="payee_bank_name">{t("Bank name", { ns: "company" })}</Label>
-            <Input id="payee_bank_name" {...register("payee.bank_name")} />
+            <Input id="payee_bank_name" maxLength={255} {...register("payee.bank_name")} />
           </div>
           <p className="text-sm font-medium">{t("Bank address", { ns: "company" })}</p>
           <AddressFields

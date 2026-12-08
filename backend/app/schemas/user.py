@@ -11,6 +11,8 @@ from app.models.user import ThemePreference
 
 PASSWORD_MIN_LENGTH = 12
 PASSWORD_MAX_LENGTH = 255
+# What the column holds: a longer name would fail in the database, as a server error.
+FULL_NAME_MAX_LENGTH = 255
 VALID_ROLES = {"administrator", "manager", "consultant", "billing"}
 
 
@@ -53,7 +55,7 @@ class UserListResponse(BaseModel):
 
 
 class UserCreate(BaseModel):
-    full_name: str
+    full_name: str = Field(max_length=FULL_NAME_MAX_LENGTH)
     name_id: str
     is_sso: bool = False
     roles: list[str] = Field(min_length=1)
@@ -80,7 +82,7 @@ class UserCreate(BaseModel):
 
 
 class UserUpdate(BaseModel):
-    full_name: str
+    full_name: str = Field(max_length=FULL_NAME_MAX_LENGTH)
     name_id: str
     is_sso: bool
     roles: list[str] = Field(min_length=1)

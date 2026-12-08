@@ -338,6 +338,7 @@ export function ProjectFormPage() {
                   id="name"
                   disabled={isReadOnly}
                   aria-invalid={!!errors.name}
+                  maxLength={255}
                   {...register("name")}
                 />
                 <FieldError errors={errors.name && [errors.name]} />

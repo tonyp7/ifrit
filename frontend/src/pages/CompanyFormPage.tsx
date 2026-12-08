@@ -190,6 +190,7 @@ export function CompanyFormPage() {
                 <Input
                   id="legal_name"
                   aria-invalid={!!errors.legal_name}
+                  maxLength={255}
                   {...register("legal_name")}
                 />
                 <FieldError errors={errors.legal_name && [errors.legal_name]} />
@@ -197,7 +198,7 @@ export function CompanyFormPage() {
 
               <Field>
                 <FieldLabel htmlFor="trading_name">{t("Trading name")}</FieldLabel>
-                <Input id="trading_name" {...register("trading_name")} />
+                <Input id="trading_name" maxLength={255} {...register("trading_name")} />
               </Field>
 
               <div className="grid grid-cols-2 gap-4">
@@ -206,6 +207,7 @@ export function CompanyFormPage() {
                   <Input
                     id="legal_form"
                     placeholder={t("Ltd, GmbH, SA…")}
+                    maxLength={50}
                     {...register("legal_form")}
                   />
                 </Field>
