@@ -81,8 +81,8 @@ docker compose exec app python -m scripts.seed_admin
 Ifrit 遵循[语义化版本](https://semver.org)。每个版本对应一个 `vX.Y.Z` 标签，并向 GitHub Container Registry 发布一个容器镜像：
 
 ```text
-ghcr.io/tonyp7/ifrit:3.0.0     an exact release (recommended for production)
-ghcr.io/tonyp7/ifrit:3.0       the latest patch of 3.0
+ghcr.io/tonyp7/ifrit:4.0.0     an exact release (recommended for production)
+ghcr.io/tonyp7/ifrit:4.0       the latest patch of 4.0
 ghcr.io/tonyp7/ifrit:latest    the current state of main (not for production)
 ```
 

@@ -154,9 +154,37 @@ the container is published, so read this before pulling the new image:
 - **Stopping.** `docker stop` now shuts the application down cleanly: requests in flight finish
   before the container exits.
 
-### Telling Ifrit about your reverse proxy
+### Upgrading from 3.x to 4.0
 
-Releases up to 3.0 counted every visitor behind a reverse proxy as the same client, so they all shared
+4.0 can refuse to start an installation that 3.x ran, so check the first two points **before** you
+pull the new image. A start refused for either reason has changed nothing in your database. Take a
+backup all the same: once 4.0 has started, you cannot go back to 3.x without restoring it.
+
+#### A longer signing secret
+
+4.0 refuses to start if `JWT_SECRET_KEY` is shorter than its algorithm needs: 32 bytes for `HS256`,
+48 for `HS384`, 64 for `HS512`. This prints the length of the one you have, without showing it:
+
+```bash
+docker compose exec app printenv JWT_SECRET_KEY | tr -d '\n' | wc -c
+```
+
+If it is too short, put a new one in `.env` (`openssl rand -hex 32` makes one that is long enough
+for all three). Changing the key signs everyone out.
+
+#### Login emails that differ only by letter case
+
+3.x treated `Bob@example.com` and `bob@example.com` as two different accounts. 4.0 treats them as
+one, and cannot upgrade a database in which both are active: the container stops at start-up and its
+log names the accounts. If that happens:
+
+1. Start the release you were on again.
+2. Under **Configuration → Users**, give one of the two accounts another email, or delete it.
+3. Upgrade again.
+
+#### Telling Ifrit about your reverse proxy
+
+3.x counted every visitor behind a reverse proxy as the same client, so they all shared
 one sign-in limit. The fix is in the compose file, not in the application, so **pulling a new image is
 not enough**. If you keep your own compose file, add this under the `app` service's `environment:`:
 
@@ -166,17 +194,6 @@ not enough**. If you keep your own compose file, add this under the `app` servic
 
 Then add `FORWARDED_ALLOW_IPS=172.16.0.0/12` to your `.env` and run `docker compose up -d`. See
 [`FORWARDED_ALLOW_IPS`](configuration.md#forwarded_allow_ips) for other setups.
-
-### Login emails that differ only by letter case
-
-Releases up to 3.0 treated `Bob@example.com` and `bob@example.com` as two different accounts. Later
-releases treat them as one, and cannot upgrade a database in which both are active: the container
-stops at start-up and its log names the accounts. Nothing in the database has been changed at that
-point, so:
-
-1. Start the release you were on again.
-2. Under **Configuration → Users**, give one of the two accounts another email, or delete it.
-3. Upgrade again.
 
 ## Upgrading PostgreSQL
 
