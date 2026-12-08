@@ -4,6 +4,65 @@ All notable changes to Ifrit Timesheet Tracker are documented here. The format f
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project follows
 [semantic versioning](https://semver.org).
 
+## [4.0.0] - 8 Dec 2026
+
+### Upgrading
+
+Back up the database and the storage volume first, as with any upgrade. This release has **one
+database migration** and **one new setting**, and **it can refuse to start an installation that 3.x
+ran**. Check the first two points before you pull the new image. The steps are in
+[Upgrading from 3.x to 4.0](https://docs.ifrit.day/self-hosting/#upgrading-from-3x-to-40).
+
+**1. A short `JWT_SECRET_KEY` stops the application at start-up.** It needs at least 32 bytes for
+`HS256`, 48 for `HS384` and 64 for `HS512`. If yours is shorter, generate a new one with
+`openssl rand -hex 32`. Changing the key signs everyone out.
+
+**2. Two active accounts whose email differs only by letter case stop the upgrade.** The log names
+them, and nothing in the database is changed. Start 3.x again, rename or delete one of the two under
+**Configuration → Users**, then upgrade.
+
+Also:
+
+- **Behind a reverse proxy, add `FORWARDED_ALLOW_IPS` to your compose file.** Pulling the new image
+  is not enough: without it, all visitors still share one sign-in limit.
+- **There is no going back without a backup.** Once 4.0 has started, a 3.x image no longer starts on
+  the database.
+- Many sign-ins at the same moment can use about 512 MB of memory for a short time.
+
+### Added
+
+- The `FORWARDED_ALLOW_IPS` setting, which names the reverse proxy whose report of the visitor's
+  address is believed. The compose files and `.env.example` include it.
+
+### Changed
+
+- **Login emails** are checked when a local user is created or saved, surrounding spaces are removed,
+  and letter case is ignored, both at sign-in and when checking that an address is not already taken.
+  Accented and other non-English letters are accepted.
+- **Reporting** no longer shows an empty row for a deleted consultant, a deleted, **Draft** or
+  **Closed** project, or an inactive service line. Rows with hours or locked days are always shown,
+  and the exports list the same rows as the screen.
+- Dependency updates, with new patch and minor releases of the libraries behind the backend and the
+  frontend.
+
+### Security
+
+- The application no longer runs with the placeholder signing secret of the example files, or any
+  other short one, which would let someone forge a session.
+- Behind a reverse proxy, each visitor can be given their own sign-in limit, so one person sending
+  wrong passwords no longer stops everybody from signing in (see Upgrading).
+
+### Fixed
+
+- **An issued invoice stays as issued.** Saving or deleting a draft at the moment someone else issued
+  it could rewrite or remove the issued invoice. It is now refused, and the screen shows the issued
+  invoice.
+- **Locked hours stay locked.** A save under way while a day was being locked could overwrite or
+  remove the locked entry. A refused change now shows what is stored, with a message naming the day.
+- Invisible characters pasted into an invoice, from Word or a PDF for example, no longer stop its PDF
+  from being made.
+- Signing in and building a large report export no longer hold up everyone else's requests.
+
 ## [3.0.0] - 6 Dec 2026
 
 ### Upgrading
