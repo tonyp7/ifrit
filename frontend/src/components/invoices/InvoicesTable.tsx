@@ -448,7 +448,16 @@ export function InvoicesTable() {
       setDeleteTarget(null);
       setRefreshToken((n) => n + 1);
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : t("Failed to delete the draft."));
+      const message = err instanceof ApiError ? err.message : t("Failed to delete the draft.");
+      // The row is out of date: it was issued since the list was read. A toast, because the
+      // fresh list clears the error line above the table.
+      if (err instanceof ApiError && err.status === 409) {
+        toast.error(message);
+        setDeleteTarget(null);
+        setRefreshToken((n) => n + 1);
+      } else {
+        setError(message);
+      }
     } finally {
       setIsDeleting(false);
     }

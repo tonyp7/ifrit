@@ -245,6 +245,10 @@ and Peppol identifiers as they stood that day, the payee account details, the re
 lines and amounts, each tax with its rate and the amount it was charged on, the dates, and the document name (such as "Tax Invoice"). The due date reads
 for example `13 Nov 2026 (Net 30)`.
 
+If a draft you have open is issued in the meantime, by a colleague or from another tab, saving or
+deleting it is refused with "Only a draft invoice can be changed or deleted". The screen then
+reloads to show the invoice as issued, and changes you had typed but not saved are discarded.
+
 If the number would already be in use, for example after the numbering format was changed,
 issuing is refused and nothing changes; an administrator sets the next number under
 Configuration → Invoices.
