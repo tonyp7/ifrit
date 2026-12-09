@@ -18,20 +18,20 @@
 | app/pdf/odt.py                              |      212 |       16 |       88 |        9 |     90% |60-\>58, 64-65, 139, 161-162, 173-175, 211, 214, 256-\>exit, 274-277, 288, 314 |
 | app/pdf/runner.py                           |      114 |       15 |       16 |        2 |     87% |76-\>78, 85-87, 159-161, 197-207, 209-210 |
 | app/pdf/validate.py                         |      176 |        4 |       86 |        1 |     98% |84-85, 102-103, 248-\>244 |
-| app/schemas/company.py                      |      112 |        8 |       36 |        8 |     89% |29, 53, 86, 117, 119, 162, 164, 195 |
+| app/schemas/company.py                      |      130 |        6 |       40 |        6 |     93% |38, 102, 133, 135, 187, 220 |
 | app/schemas/invoice.py                      |      152 |        1 |       42 |        1 |     99% |       157 |
-| app/schemas/project.py                      |       68 |        3 |       24 |        3 |     93% |89, 91, 139 |
-| app/schemas/user.py                         |       59 |        4 |       24 |        4 |     90% |29, 67, 99, 102 |
+| app/schemas/project.py                      |       70 |        3 |       24 |        3 |     94% |91, 93, 141 |
+| app/schemas/user.py                         |       62 |        4 |       24 |        4 |     91% |31, 69, 101, 104 |
 | app/services/app\_settings.py               |       52 |        1 |        8 |        1 |     97% |        54 |
 | app/services/company\_service.py            |      134 |        2 |       24 |        1 |     98% |     62-63 |
-| app/services/file\_storage\_service.py      |      289 |       13 |       44 |        6 |     94% |325, 331, 333-334, 511-513, 544-\>exit, 595-596, 597-\>562, 635-638 |
+| app/services/file\_storage\_service.py      |      289 |       17 |       44 |        4 |     92% |325, 331, 333-334, 511-513, 544-\>exit, 593-599, 635-638 |
 | app/services/invoice\_numbering\_service.py |       84 |        0 |       22 |        1 |     99% | 59-\>exit |
 | app/services/invoice\_service.py            |      476 |       13 |      148 |       15 |     96% |317, 452, 616, 730, 759, 792, 866, 932-\>940, 935, 1143, 1301, 1335-\>1337, 1351, 1368-1369, 1396-\>1398 |
 | app/services/project\_service.py            |      290 |        5 |       76 |        5 |     97% |279, 329, 359, 408, 433 |
 | app/services/report\_export\_service.py     |      388 |        4 |       98 |        7 |     98% |84-\>87, 102-\>100, 104, 126-\>123, 128, 854, 868 |
 | app/services/time\_entry\_service.py        |      185 |        3 |       64 |        5 |     97% |255-\>269, 501, 540-\>553, 614, 704 |
 | app/services/user\_service.py               |      105 |        1 |       20 |        1 |     98% |       116 |
-| **TOTAL**                                   | **5199** |  **144** | **1070** |   **82** | **96%** |           |
+| **TOTAL**                                   | **5222** |  **146** | **1074** |   **78** | **96%** |           |
 
 54 files skipped due to complete coverage.
 
