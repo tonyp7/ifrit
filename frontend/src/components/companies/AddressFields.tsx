@@ -29,36 +29,50 @@ export function AddressFields({ field, country, errors, idPrefix = "" }: Address
     <>
       <div className="flex flex-col gap-2">
         <Label htmlFor={id("line1")}>{t("Line 1")}</Label>
-        <Input id={id("line1")} aria-invalid={!!errors.line1} {...field("line1")} />
+        <Input
+          id={id("line1")}
+          aria-invalid={!!errors.line1}
+          maxLength={255}
+          {...field("line1")}
+        />
         {errors.line1 && <p className="text-destructive text-sm">{errors.line1}</p>}
       </div>
 
       <div className="flex flex-col gap-2">
         <Label htmlFor={id("line2")}>{t("Line 2")}</Label>
-        <Input id={id("line2")} {...field("line2")} />
+        <Input id={id("line2")} maxLength={255} {...field("line2")} />
       </div>
 
       <div className="flex flex-col gap-2">
         <Label htmlFor={id("line3")}>{t("Line 3")}</Label>
-        <Input id={id("line3")} {...field("line3")} />
+        <Input id={id("line3")} maxLength={255} {...field("line3")} />
       </div>
 
       <div className="grid grid-cols-2 gap-4">
         <div className="flex flex-col gap-2">
           <Label htmlFor={id("city")}>{t("City")}</Label>
-          <Input id={id("city")} aria-invalid={!!errors.city} {...field("city")} />
+          <Input
+            id={id("city")}
+            aria-invalid={!!errors.city}
+            maxLength={255}
+            {...field("city")}
+          />
           {errors.city && <p className="text-destructive text-sm">{errors.city}</p>}
         </div>
         <div className="flex flex-col gap-2">
           <Label htmlFor={id("postal_zone")}>{t("Postal code")}</Label>
-          <Input id={id("postal_zone")} {...field("postal_zone")} />
+          <Input id={id("postal_zone")} maxLength={20} {...field("postal_zone")} />
         </div>
       </div>
 
       <div className="grid grid-cols-2 gap-4">
         <div className="flex flex-col gap-2">
           <Label htmlFor={id("country_subdivision")}>{t("State / province")}</Label>
-          <Input id={id("country_subdivision")} {...field("country_subdivision")} />
+          <Input
+            id={id("country_subdivision")}
+            maxLength={100}
+            {...field("country_subdivision")}
+          />
         </div>
         <div className="flex flex-col gap-2">
           <Label htmlFor={id("country_code")}>{t("Country")}</Label>

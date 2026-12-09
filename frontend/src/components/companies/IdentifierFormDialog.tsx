@@ -171,7 +171,7 @@ export function IdentifierFormDialog({
                 ? t("Scheme ID (required)")
                 : t("Scheme ID (optional)")}
             </Label>
-            <Input id="scheme_id" {...register("scheme_id")} />
+            <Input id="scheme_id" maxLength={10} {...register("scheme_id")} />
             {errors.scheme_id && (
               <p className="text-destructive text-sm">{errors.scheme_id.message}</p>
             )}
@@ -179,7 +179,7 @@ export function IdentifierFormDialog({
 
           <div className="flex flex-col gap-2">
             <Label htmlFor="id_value">{t("Value")}</Label>
-            <Input id="id_value" {...register("id_value")} />
+            <Input id="id_value" maxLength={255} {...register("id_value")} />
             {errors.id_value && (
               <p className="text-destructive text-sm">{errors.id_value.message}</p>
             )}

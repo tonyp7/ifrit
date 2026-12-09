@@ -8,6 +8,8 @@ from app.models.project import ProjectStatus, ProjectType, ReferenceKind, Uom
 
 # A guardrail against a runaway client or paste, far above what a real project carries.
 MAX_PROJECT_REFERENCES = 50
+# What the name columns hold: a longer one would fail in the database, as a server error.
+_NAME_MAX = 255
 _REFERENCE_VALUE_MAX = 255
 _REFERENCE_LABEL_MAX = 100
 
@@ -40,7 +42,7 @@ class ProjectReferenceWrite(BaseModel):
 
 
 class ProjectWrite(BaseModel):
-    name: str
+    name: str = Field(max_length=_NAME_MAX)
     vendor_company_id: uuid.UUID
     client_company_id: uuid.UUID
     invoicing_currency: str
@@ -77,7 +79,7 @@ class ProjectListResponse(BaseModel):
 
 
 class ServiceLineWrite(BaseModel):
-    name: str | None = None
+    name: str | None = Field(default=None, max_length=_NAME_MAX)
     quantity: Decimal
     uom: Uom
     unit_price: Decimal

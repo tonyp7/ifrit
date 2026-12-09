@@ -259,6 +259,7 @@ export function PayeeAccountFormDialog({
             <Input
               id="account_identifier"
               aria-invalid={!!errors.account_identifier}
+              maxLength={64}
               {...register("account_identifier")}
             />
             {errors.account_identifier && (
@@ -268,7 +269,7 @@ export function PayeeAccountFormDialog({
 
           <div className="flex flex-col gap-2">
             <Label htmlFor="account_name">{t("Account name")}</Label>
-            <Input id="account_name" {...register("account_name")} />
+            <Input id="account_name" maxLength={255} {...register("account_name")} />
           </div>
 
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -316,7 +317,7 @@ export function PayeeAccountFormDialog({
 
           <div className="flex flex-col gap-2">
             <Label htmlFor="bank_name">{t("Bank name")}</Label>
-            <Input id="bank_name" {...register("bank_name")} />
+            <Input id="bank_name" maxLength={255} {...register("bank_name")} />
           </div>
 
           <p className="text-sm font-medium">{t("Bank address")}</p>
