@@ -6,9 +6,9 @@ from datetime import UTC, date, datetime, timedelta
 from decimal import ROUND_HALF_UP, Decimal
 from typing import Any
 
-from sqlalchemy import ColumnElement, delete, func, literal, or_, select
+from sqlalchemy import ColumnElement, delete, func, literal, or_, select, text
 from sqlalchemy.dialects.postgresql import aggregate_order_by
-from sqlalchemy.exc import IntegrityError
+from sqlalchemy.exc import DBAPIError, IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
@@ -26,7 +26,8 @@ from app.models.invoice import (
 from app.models.project import BillingMilestone, Project, ProjectType, ServiceLine
 from app.models.time_entry import TimeEntry
 from app.models.user import User
-from app.pdf.errors import PdfError, PdfStampError
+from app.pdf import runner as pdf_runner
+from app.pdf.errors import ConverterBusyError, PdfError, PdfStampError
 from app.pdf.http import pdf_filename
 from app.pdf.render import render_invoice_pdf
 from app.pdf.stamp import stamp_voided
@@ -126,6 +127,15 @@ class NumberAlreadyUsedError(Exception):
 
 class PdfUnavailableError(Exception):
     """The invoice's PDF could not be made, so nothing was issued."""
+
+
+class IssueInProgressError(Exception):
+    """Another invoice was still being issued when this one's wait ran out, so nothing was
+    issued. Trying again a little later works."""
+
+
+# PostgreSQL's code for a lock not obtained within `lock_timeout`.
+_LOCK_NOT_AVAILABLE = "55P03"
 
 
 class InvalidInvoiceDataError(Exception):
@@ -1241,7 +1251,26 @@ async def issue(
     db: AsyncSession, invoice_id: uuid.UUID, user_id: uuid.UUID, day: date | None = None
 ) -> Invoice | None:
     """Issues a draft in one transaction: number, dates and snapshot, or nothing at all,
-    the counter included. None when the invoice does not exist."""
+    the counter included. None when the invoice does not exist. Raises IssueInProgressError
+    when another issue keeps it waiting too long."""
+    # Issues take turns (each number depends on whether the previous issue commits), and they
+    # queue for the converter slot reserved for them before touching the database. Whatever
+    # the request read before (the signed-in user) left a transaction open on a pooled
+    # connection: end it, so a queued issue holds no connection and no lock while it waits.
+    # A commit rather than a rollback, which would expire the caller's loaded objects; it only
+    # ends reads, since a session with unsaved changes is left as it is.
+    if db.in_transaction() and not (db.new or db.dirty or db.deleted):
+        await db.commit()
+    try:
+        async with pdf_runner.issue_slot():
+            return await _issue_in_slot(db, invoice_id, user_id, day)
+    except ConverterBusyError as err:
+        raise IssueInProgressError() from err
+
+
+async def _issue_in_slot(
+    db: AsyncSession, invoice_id: uuid.UUID, user_id: uuid.UUID, day: date | None
+) -> Invoice | None:
     invoice = await _locked(db, invoice_id)
     if invoice is None:
         return None
@@ -1257,7 +1286,20 @@ async def issue(
     # between would autoflush a half-issued row, which the database refuses.
     today = day or server_today()
     due_date = _due_date(invoice, today)
-    _, number = await invoice_numbering_service.take_next_number(db, today)
+    # The counter row stays locked until this transaction ends, after the PDF. Issues already
+    # take turns for the converter, so a wait here means something else holds it: another
+    # process, or an administrator setting the next number. Bound it like the slot wait.
+    await db.execute(
+        text(f"SET LOCAL lock_timeout = {int(pdf_runner.SLOT_WAIT_SECONDS * 1000)}")
+    )
+    try:
+        _, number = await invoice_numbering_service.take_next_number(db, today)
+    except DBAPIError as err:
+        # Rolling back returns everything: nothing was issued and no number was used.
+        await db.rollback()
+        if getattr(err.orig, "sqlstate", None) == _LOCK_NOT_AVAILABLE:
+            raise IssueInProgressError() from err
+        raise
     minor = await _minor_unit(db, invoice.currency_code)
     vendor_identifiers = await _identifiers(db, project.vendor_company_id, today)
     client_identifiers = await _identifiers(db, project.client_company_id, today)

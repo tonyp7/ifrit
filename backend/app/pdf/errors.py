@@ -19,3 +19,8 @@ class PdfEngineNotInstalledError(PdfEngineError):
 
 class PdfStampError(PdfError):
     """A stored PDF could not be read or marked: it is damaged, empty or encrypted."""
+
+
+class ConverterBusyError(Exception):
+    """No converter slot became free in time. Not a PdfError: nothing is wrong with the engine
+    or the document, the request only has to be tried again a little later."""

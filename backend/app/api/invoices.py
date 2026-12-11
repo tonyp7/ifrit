@@ -30,6 +30,7 @@ from app.services.invoice_service import (
     InvalidInvoiceDataError,
     InvoiceNotDraftError,
     InvoiceNotIssuedError,
+    IssueInProgressError,
     NoLinesError,
     NumberAlreadyUsedError,
     PdfUnavailableError,
@@ -376,6 +377,11 @@ async def issue_invoice(
     except PdfUnavailableError as err:
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=_PDF_NOT_ISSUED
+        ) from err
+    except IssueInProgressError as err:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Another invoice is being issued. Try again in a moment.",
         ) from err
     if issued is None:
         raise HTTPException(
