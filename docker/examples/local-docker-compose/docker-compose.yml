@@ -16,7 +16,7 @@ name: ifrit-local
 services:
   app:
     # `latest` is the current state of main, which is fine for a trial. Pin a release such as
-    # ghcr.io/tonyp7/ifrit:4.0.0 for anything you intend to keep.
+    # ghcr.io/tonyp7/ifrit:4.0.1 for anything you intend to keep.
     image: ghcr.io/tonyp7/ifrit:latest
     restart: unless-stopped
     # Nothing in the container needs more than this: the entrypoint starts as root only to repair

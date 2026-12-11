@@ -4,6 +4,31 @@ All notable changes to Ifrit Timesheet Tracker are documented here. The format f
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project follows
 [semantic versioning](https://semver.org).
 
+## [4.0.1] - 11 Dec 2026
+
+### Upgrading
+
+Back up the database and the storage volume first, as with any upgrade. This release has **no
+database migration** and **no new setting**: pull the new image and recreate the container.
+
+- **Behind a reverse proxy, let it wait at least 90 seconds for an answer.** In the worst case,
+  issuing an invoice takes more than a minute, and a proxy that gives up at 60 seconds (the nginx
+  default) reports a failure for an invoice that is issued moments later. See
+  [Reverse Proxy](https://docs.ifrit.day/reverse-proxy/).
+- A PDF conversion now stops after 30 seconds instead of 60. The bundled template takes a few
+  seconds even on a slow server; only a very heavy custom template could reach the limit.
+
+### Fixed
+
+- Text longer than a field can hold, in forms such as companies, addresses, bank accounts,
+  projects, service lines and users, is refused with a clear message instead of "Request failed
+  with status 500", and the inputs stop at the same length. Invoices that failed the same way
+  through their bank account or address are fixed too.
+- Issuing two invoices at the same moment no longer hangs, or reports a failure for an invoice that
+  was in fact issued. The second one waits for the first; if that takes too long, it stops with
+  "Another invoice is being issued. Try again in a moment.", with nothing issued and no number
+  used. A draft **Preview** no longer waits for an invoice being issued, and the reverse.
+
 ## [4.0.0] - 8 Dec 2026
 
 ### Upgrading
