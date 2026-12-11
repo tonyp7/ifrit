@@ -97,7 +97,7 @@ Ifrit follows [semantic versioning](https://semver.org). Each release is a `vX.Y
 publishes a container image to the GitHub Container Registry:
 
 ```text
-ghcr.io/tonyp7/ifrit:4.0.0     an exact release (recommended for production)
+ghcr.io/tonyp7/ifrit:4.0.1     an exact release (recommended for production)
 ghcr.io/tonyp7/ifrit:4.0       the latest patch of 4.0
 ghcr.io/tonyp7/ifrit:latest    the current state of main (not for production)
 ```
