@@ -1,3 +1,4 @@
+import asyncio
 import io
 import shutil
 from typing import Any
@@ -9,11 +10,12 @@ from sqlalchemy import select
 from app.core.clock import server_today
 from app.models.file import File, StoredFile
 from app.pdf import format as fmt
+from app.pdf import runner
 from app.pdf.errors import PdfEngineError
 from app.pdf.odt import TemplateData
 from app.services import invoice_numbering_service
 from tests.invoice_helpers import login, make_issued_invoice, make_project
-from tests.pdf_helpers import fake_invoice_pdf
+from tests.pdf_helpers import fake_invoice_pdf, install_fake_soffice
 from tests.test_pdf_render import _text as pdf_text
 
 URL = "/api/invoices"
@@ -355,3 +357,51 @@ async def test_a_pdf_made_by_the_real_engine_can_be_stamped(client, db_session) 
     assert len(after) == len(before) >= 1
     assert all("VOIDED" in page.extract_text() for page in after)
     assert issued["number"] in after[0].extract_text()
+
+
+async def test_issue_is_409_while_another_invoice_is_being_issued(
+    client, db_session, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    await login(client, db_session)
+    project = await make_project(db_session)
+    invoice_id = await _draft_id(client, project)
+    monkeypatch.setattr(runner, "SLOT_WAIT_SECONDS", 0.2)
+
+    async with runner.issue_slot():
+        response = await client.post(f"{URL}/{invoice_id}/issue")
+    assert response.status_code == 409
+    assert (
+        response.json()["detail"]
+        == "Another invoice is being issued. Try again in a moment."
+    )
+    assert (await client.get(f"{URL}/{invoice_id}")).json()["status"] == "draft"
+
+    retried = await client.post(f"{URL}/{invoice_id}/issue")
+    assert retried.status_code == 200, retried.text
+    assert retried.json()["number"] == f"INV-{server_today():%Y}-0001"
+
+
+async def test_a_draft_pdf_does_not_wait_for_an_issue(
+    client, db_session, tmp_path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    await login(client, db_session)
+    project = await make_project(db_session)
+    invoice_id = await _draft_id(client, project)
+    install_fake_soffice(tmp_path, monkeypatch)("ok")
+    released = asyncio.Event()
+
+    async def issuing() -> None:
+        # Stands in for an issue whose conversion is still running.
+        async with runner.issue_slot():
+            await released.wait()
+
+    holder = asyncio.create_task(issuing())
+    await asyncio.sleep(0.05)
+    try:
+        response = await asyncio.wait_for(client.get(f"{URL}/{invoice_id}/pdf"), 5)
+        assert response.status_code == 200, response.text
+        assert response.content == b"%PDF-1.7 fake"
+        assert not holder.done()
+    finally:
+        released.set()
+        await holder

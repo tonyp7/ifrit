@@ -5,42 +5,13 @@ from pathlib import Path
 import pytest
 
 from app.pdf import runner
-from app.pdf.errors import PdfEngineError
-
-FAKE = """#!/bin/sh
-outdir=""
-prev=""
-for arg in "$@"; do
-  if [ "$prev" = "--outdir" ]; then outdir="$arg"; fi
-  prev="$arg"
-done
-case "$FAKE_MODE" in
-  ok) printf '%%PDF-1.7 fake' > "$outdir/invoice.pdf" ;;
-  fail) echo "boom" >&2; exit 1 ;;
-  nofile) exit 0 ;;
-  sleep) sleep 30 ;;
-  version) echo "LibreOffice fake" ;;
-esac
-"""
+from app.pdf.errors import ConverterBusyError, PdfEngineError
+from tests.pdf_helpers import install_fake_soffice
 
 
 @pytest.fixture
 def fake(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
-    script = tmp_path / "soffice"
-    script.write_text(FAKE)
-    script.chmod(script.stat().st_mode | stat.S_IXUSR)
-    scratch = tmp_path / "tmp"
-    scratch.mkdir()
-    monkeypatch.setattr(runner, "soffice_path", lambda: str(script))
-    monkeypatch.setattr(runner, "PROFILE_ROOT", tmp_path / "lo")
-    monkeypatch.setattr("tempfile.tempdir", str(scratch))
-
-    def mode(name: str) -> None:
-        monkeypatch.setenv("FAKE_MODE", name)
-
-    mode.scratch = scratch  # type: ignore[attr-defined]
-    mode.profiles = tmp_path / "lo"  # type: ignore[attr-defined]
-    return mode
+    return install_fake_soffice(tmp_path, monkeypatch)
 
 
 def _leftovers(fake) -> list[Path]:
@@ -117,7 +88,7 @@ async def test_a_missing_converter_raises(monkeypatch: pytest.MonkeyPatch) -> No
         await runner.convert_to_pdf(b"odt")
 
 
-async def test_conversions_never_exceed_the_slots(
+async def test_conversions_outside_an_issue_share_one_slot(
     fake, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     fake("ok")
@@ -137,7 +108,95 @@ async def test_conversions_never_exceed_the_slots(
 
     monkeypatch.setattr(runner.asyncio, "create_subprocess_exec", counting)
     await asyncio.gather(*(runner.convert_to_pdf(b"odt") for _ in range(6)))
-    assert peak <= runner.SLOTS
+    # The other slot is kept for issuing.
+    assert peak == 1
+
+
+def test_the_slot_wait_is_a_little_longer_than_a_conversion() -> None:
+    assert runner.SLOT_WAIT_SECONDS == runner.TIMEOUT_SECONDS + 5
+
+
+async def _profiles_used(monkeypatch: pytest.MonkeyPatch) -> list[str]:
+    used: list[str] = []
+    real = runner.asyncio.create_subprocess_exec
+
+    async def spy(*args, **kwargs):
+        used.append(next(a for a in args if a.startswith("-env:UserInstallation=")))
+        return await real(*args, **kwargs)
+
+    monkeypatch.setattr(runner.asyncio, "create_subprocess_exec", spy)
+    return used
+
+
+async def test_a_conversion_inside_the_issue_slot_uses_its_profile(
+    fake, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    fake("ok")
+    used = await _profiles_used(monkeypatch)
+    async with runner.issue_slot():
+        await runner.convert_to_pdf(b"odt")
+    await runner.convert_to_pdf(b"odt")
+    assert used[0].endswith("/profile-0")
+    assert used[1].endswith("/profile-1")
+
+
+async def test_a_preview_does_not_wait_for_an_issue(fake) -> None:
+    fake("slow")
+
+    async def issue() -> None:
+        async with runner.issue_slot():
+            await runner.convert_to_pdf(b"odt")
+
+    issuing = asyncio.create_task(issue())
+    await asyncio.sleep(0.2)
+    fake("ok")
+    # The issue's converter is still running (about 1 s); the preview is not queued behind it.
+    assert await asyncio.wait_for(runner.convert_to_pdf(b"odt"), 0.7)
+    assert not issuing.done()
+    await issuing
+
+
+async def test_an_issue_does_not_wait_for_previews(fake) -> None:
+    fake("slow")
+    previews = [asyncio.create_task(runner.convert_to_pdf(b"odt")) for _ in range(3)]
+    await asyncio.sleep(0.2)
+    fake("ok")
+
+    async def issue() -> bytes:
+        async with runner.issue_slot():
+            return await runner.convert_to_pdf(b"odt")
+
+    assert await asyncio.wait_for(issue(), 0.7)
+    assert not all(p.done() for p in previews)
+    await asyncio.gather(*previews)
+
+
+async def test_a_second_issue_gives_up_after_the_slot_wait(
+    fake, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    fake("ok")
+    monkeypatch.setattr(runner, "SLOT_WAIT_SECONDS", 0.2)
+    async with runner.issue_slot():
+        with pytest.raises(ConverterBusyError):
+            async with runner.issue_slot():
+                pass
+    # Once the first one is done, the slot is free again.
+    async with runner.issue_slot():
+        assert await runner.convert_to_pdf(b"odt") == b"%PDF-1.7 fake"
+
+
+async def test_a_second_issue_waits_for_the_first_within_the_limit(fake) -> None:
+    fake("ok")
+    order: list[str] = []
+
+    async def issue(name: str, hold: float) -> None:
+        async with runner.issue_slot():
+            order.append(f"{name} in")
+            await asyncio.sleep(hold)
+            order.append(f"{name} out")
+
+    await asyncio.gather(issue("first", 0.3), issue("second", 0))
+    assert order == ["first in", "first out", "second in", "second out"]
 
 
 async def test_the_start_up_check_warns_without_the_converter(
@@ -175,3 +234,28 @@ async def test_a_profile_in_use_by_another_process_is_waited_for(fake) -> None:
             fcntl.flock(fd, fcntl.LOCK_UN)
             os.close(fd)
     assert await asyncio.wait_for(task, 10) == b"%PDF-1.7 fake"
+
+
+async def test_an_issue_gives_up_on_a_profile_another_process_keeps(
+    fake, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import fcntl
+    import os
+
+    fake("ok")
+    monkeypatch.setattr(runner, "SLOT_WAIT_SECONDS", 0.3)
+    profile = fake.profiles / f"profile-{runner.ISSUE_SLOT}"
+    await asyncio.to_thread(runner._seed_profile, profile)
+    fd = os.open(profile / ".lock", os.O_CREAT | os.O_RDWR, 0o600)
+    fcntl.flock(fd, fcntl.LOCK_EX)
+    try:
+        with pytest.raises(ConverterBusyError):
+            async with asyncio.timeout(5):
+                async with runner.issue_slot():
+                    pass
+    finally:
+        fcntl.flock(fd, fcntl.LOCK_UN)
+        os.close(fd)
+    # The slot was handed back when the wait ran out.
+    async with runner.issue_slot():
+        assert await runner.convert_to_pdf(b"odt") == b"%PDF-1.7 fake"

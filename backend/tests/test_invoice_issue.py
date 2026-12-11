@@ -16,6 +16,7 @@ from app.models.file import File, StoredFile
 from app.models.invoice import Invoice
 from app.models.invoice_numbering import InvoiceNumberCounter
 from app.models.project import Project
+from app.pdf import runner
 from app.pdf.errors import PdfEngineError, PdfStampError
 from app.pdf.odt import TemplateData
 from app.schemas.invoice import InvoiceWrite
@@ -213,6 +214,95 @@ async def test_concurrent_issues_get_different_numbers(db_session) -> None:
 
     numbers = await asyncio.gather(*(issue_one(d.id) for d in drafts))
     assert sorted(n or "" for n in numbers) == ["INV-2026-0001", "INV-2026-0002"]
+
+
+async def test_a_second_issue_waits_for_the_first(
+    db_session, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    user = await _user(db_session)
+    project = await make_project(db_session)
+    drafts = [await _draft(db_session, project, user.id) for _ in range(2)]
+    factory = async_sessionmaker(db_session.bind, expire_on_commit=False)
+    events: list[str] = []
+
+    async def slow(data: TemplateData, template: bytes | None = None) -> bytes:
+        number = data.values["invoice_number"]
+        events.append(f"start {number}")
+        await asyncio.sleep(0.3)
+        events.append(f"end {number}")
+        return fake_invoice_pdf(number)
+
+    monkeypatch.setattr(invoice_service, "render_invoice_pdf", slow)
+
+    async def issue_one(invoice_id: uuid.UUID) -> str | None:
+        async with factory() as session:
+            issued = await invoice_service.issue(session, invoice_id, user.id, OCT_14)
+            return issued.number if issued else None
+
+    numbers = await asyncio.gather(*(issue_one(d.id) for d in drafts))
+    assert sorted(n or "" for n in numbers) == ["INV-2026-0001", "INV-2026-0002"]
+    # One PDF at a time: the second starts once the first is done.
+    assert events == [
+        "start INV-2026-0001",
+        "end INV-2026-0001",
+        "start INV-2026-0002",
+        "end INV-2026-0002",
+    ]
+
+
+async def test_an_issue_kept_waiting_too_long_changes_nothing(
+    db_session, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    user = await _user(db_session)
+    project = await make_project(db_session)
+    draft = await _draft(db_session, project, user.id)
+    draft_id, user_id = draft.id, user.id
+    monkeypatch.setattr(runner, "SLOT_WAIT_SECONDS", 0.2)
+
+    async with runner.issue_slot():
+        with pytest.raises(invoice_service.IssueInProgressError):
+            await invoice_service.issue(db_session, draft_id, user_id, OCT_14)
+
+    reloaded = await db_session.get(Invoice, draft_id)
+    assert reloaded is not None
+    await db_session.refresh(reloaded)
+    assert reloaded.status == "draft" and reloaded.number is None
+    again = await invoice_service.issue(db_session, draft_id, user_id, OCT_14)
+    assert again is not None and again.number == "INV-2026-0001"
+
+
+async def test_a_counter_held_too_long_changes_nothing(
+    db_session, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    user = await _user(db_session)
+    project = await make_project(db_session)
+    first = await _issue(
+        db_session, await _draft(db_session, project, user.id), user.id
+    )
+    assert first.number == "INV-2026-0001"
+    draft = await _draft(db_session, project, user.id)
+    draft_id, user_id = draft.id, user.id
+    # The lock timeout follows the slot wait; something outside the slot holds the counter,
+    # as another process or an administrator setting the next number would.
+    monkeypatch.setattr(runner, "SLOT_WAIT_SECONDS", 0.3)
+    factory = async_sessionmaker(db_session.bind, expire_on_commit=False)
+
+    async with factory() as holder:
+        await holder.execute(
+            select(InvoiceNumberCounter)
+            .where(InvoiceNumberCounter.period_key == "2026")
+            .with_for_update()
+        )
+        with pytest.raises(invoice_service.IssueInProgressError):
+            await invoice_service.issue(db_session, draft_id, user_id, OCT_14)
+        await holder.rollback()
+
+    reloaded = await db_session.get(Invoice, draft_id)
+    assert reloaded is not None
+    await db_session.refresh(reloaded)
+    assert reloaded.status == "draft" and reloaded.number is None
+    again = await invoice_service.issue(db_session, draft_id, user_id, OCT_14)
+    assert again is not None and again.number == "INV-2026-0002"
 
 
 async def test_issuing_recomputes_the_amounts(db_session) -> None:

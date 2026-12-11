@@ -268,6 +268,11 @@ If the PDF cannot be made (the converter that makes PDFs is not installed or did
 issuing fails with a message, **nothing is issued** and no number is used, so you can try again
 later. Invoices issued before PDFs were kept have none, and show no download.
 
+Invoices are issued one at a time, because each number depends on the one before it. If someone
+else is issuing an invoice at the same moment, yours waits for theirs to finish, usually a few
+seconds. If the other one takes too long, yours stops with "Another invoice is being issued. Try
+again in a moment.": **nothing is issued** and no number is used, so you can simply issue it again.
+
 ## Voiding
 
 **Void** cancels an issued invoice, after a confirmation where you can give a reason. A void

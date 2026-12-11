@@ -111,12 +111,18 @@ def _storage_settings(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
 
 @pytest.fixture(autouse=True)
 def _fake_invoice_pdf(
-    request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatch
+    request: pytest.FixtureRequest,
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path_factory: pytest.TempPathFactory,
 ) -> None:
     """Issuing an invoice renders its PDF, which needs LibreOffice. Tests stand in a small
     fake whose bytes depend on the invoice number, unless they are marked `libreoffice`."""
     if request.node.get_closest_marker("libreoffice"):
         return
+    # Issuing takes the converter's issue slot even when rendering is faked, which seeds and
+    # locks a profile: keep each test's profiles to itself, away from the developer's server
+    # and from the other test workers.
+    monkeypatch.setattr("app.pdf.runner.PROFILE_ROOT", tmp_path_factory.mktemp("lo"))
 
     async def fake(data: TemplateData, template: bytes | None = None) -> bytes:
         return fake_invoice_pdf(data.values["invoice_number"])

@@ -15,6 +15,13 @@ COOKIE_SECURE=true
 Your proxy must allow request bodies of at least 11 MB through, or uploads fail before they reach
 the application (see [Uploads](configuration.md#uploads)).
 
+Your proxy must also wait at least **90 seconds** for an answer. Issuing an invoice can take more
+than a minute in the worst case (it waits for another invoice being issued, then makes its PDF),
+and nginx, like many load balancers, gives up after 60 seconds by default. The user would then see
+an error while the invoice is still issued a few seconds later. In nginx this is
+`proxy_read_timeout 90s;`, as in the configuration below; for another proxy, check its timeout for
+waiting on the backend's response.
+
 
 ## Nginx
 
@@ -63,6 +70,7 @@ server {
         proxy_set_header X-Real-IP         $remote_addr;
         proxy_set_header X-Forwarded-For   $proxy_add_x_forwarded_for;
         proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_read_timeout 90s;
     }
 }
 ```
