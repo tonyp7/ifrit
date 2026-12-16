@@ -8,7 +8,7 @@
 | app/api/companies.py                        |      136 |        7 |       26 |        4 |     93% |172, 177-179, 197, 241, 269 |
 | app/api/files.py                            |       33 |        5 |       10 |        1 |     86% |41-43, 45-46 |
 | app/api/invoice\_template.py                |      105 |        8 |       10 |        1 |     92% |54, 63-64, 99-100, 140-142 |
-| app/api/invoices.py                         |      168 |       10 |       16 |        1 |     94% |184-186, 284-285, 326-327, 356, 370, 415 |
+| app/api/invoices.py                         |      172 |        8 |       16 |        1 |     95% |185-187, 331-332, 365, 379, 424 |
 | app/api/projects.py                         |      232 |        6 |       14 |        1 |     97% |62, 182-183, 240, 338-339 |
 | app/api/users.py                            |       66 |        2 |        6 |        0 |     97% |   80, 101 |
 | app/auth/dependencies.py                    |       28 |        2 |        6 |        0 |     94% |     26-27 |
@@ -19,19 +19,19 @@
 | app/pdf/runner.py                           |      140 |       12 |       18 |        1 |     92% |217-219, 255-265, 267-268 |
 | app/pdf/validate.py                         |      176 |        4 |       86 |        1 |     98% |84-85, 102-103, 248-\>244 |
 | app/schemas/company.py                      |      130 |        6 |       40 |        6 |     93% |38, 102, 133, 135, 187, 220 |
-| app/schemas/invoice.py                      |      153 |        1 |       42 |        1 |     99% |       160 |
+| app/schemas/invoice.py                      |      153 |        1 |       42 |        1 |     99% |       158 |
 | app/schemas/project.py                      |       77 |        3 |       24 |        3 |     94% |102, 104, 152 |
 | app/schemas/user.py                         |       63 |        4 |       24 |        4 |     91% |34, 72, 104, 107 |
 | app/services/app\_settings.py               |       52 |        1 |        8 |        1 |     97% |        54 |
 | app/services/company\_service.py            |      134 |        2 |       24 |        1 |     98% |     62-63 |
-| app/services/file\_storage\_service.py      |      289 |       17 |       44 |        4 |     92% |325, 331, 333-334, 511-513, 544-\>exit, 593-599, 635-638 |
+| app/services/file\_storage\_service.py      |      289 |       13 |       44 |        6 |     94% |325, 331, 333-334, 511-513, 544-\>exit, 595-596, 597-\>562, 635-638 |
 | app/services/invoice\_numbering\_service.py |       84 |        0 |       22 |        1 |     99% | 59-\>exit |
-| app/services/invoice\_service.py            |      494 |       14 |      152 |       16 |     95% |327, 462, 626, 740, 769, 802, 876, 942-\>950, 945, 1153, 1302, 1343, 1377-\>1379, 1393, 1410-1411, 1438-\>1440 |
+| app/services/invoice\_service.py            |      510 |       14 |      154 |       16 |     95% |347, 482, 646, 760, 789, 822, 902, 968-\>976, 971, 1179, 1328, 1374, 1408-\>1410, 1424, 1441-1442, 1469-\>1471 |
 | app/services/project\_service.py            |      290 |        5 |       76 |        5 |     97% |279, 329, 359, 408, 433 |
 | app/services/report\_export\_service.py     |      388 |        4 |       98 |        7 |     98% |84-\>87, 102-\>100, 104, 126-\>123, 128, 854, 868 |
 | app/services/time\_entry\_service.py        |      185 |        3 |       64 |        4 |     97% |501, 540-\>553, 614, 704 |
 | app/services/user\_service.py               |      105 |        1 |       20 |        1 |     98% |       116 |
-| **TOTAL**                                   | **5285** |  **144** | **1080** |   **77** | **96%** |           |
+| **TOTAL**                                   | **5305** |  **138** | **1082** |   **79** | **97%** |           |
 
 54 files skipped due to complete coverage.
 
