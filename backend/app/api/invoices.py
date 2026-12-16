@@ -27,6 +27,7 @@ from app.schemas.invoice import (
 )
 from app.services import file_storage_service, invoice_service
 from app.services.invoice_service import (
+    AmountTooLargeError,
     InvalidInvoiceDataError,
     InvoiceNotDraftError,
     InvoiceNotIssuedError,
@@ -323,6 +324,10 @@ async def duplicate_invoice(
     invoice = await _get_invoice_or_404(db, invoice_id)
     try:
         copy = await invoice_service.duplicate_invoice(db, invoice, user.id)
+    except AmountTooLargeError as err:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(err)
+        ) from err
     except ProjectNotInvoiceableError as err:
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT, detail=_NOT_INVOICEABLE
@@ -352,6 +357,10 @@ async def issue_invoice(
 ) -> InvoiceDetail:
     try:
         issued = await invoice_service.issue(db, invoice_id, user.id)
+    except AmountTooLargeError as err:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(err)
+        ) from err
     except InvoiceNotDraftError as err:
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,

@@ -34,6 +34,7 @@ from app.pdf.stamp import stamp_voided
 from app.pdf.values import ProjectedIssue, build_template_data
 from app.schemas.company import BankAddress
 from app.schemas.invoice import (
+    AMOUNT_LIMIT,
     BillingContext,
     BlockingReason,
     ContextAddress,
@@ -143,6 +144,15 @@ class InvalidInvoiceDataError(Exception):
     project, an unknown currency."""
 
 
+class AmountTooLargeError(InvalidInvoiceDataError):
+    """The lines and taxes work out to an amount too large to be stored."""
+
+
+def _check_amount(value: Decimal, what: str) -> None:
+    if abs(value) >= AMOUNT_LIMIT:
+        raise AmountTooLargeError(f"The {what} is too large")
+
+
 def money_round(value: Decimal, minor_unit: int | None) -> Decimal:
     """Rounds to the currency's minor unit (2 when it has none defined), half away from
     zero, the usual commercial rule. ROUND_HALF_UP on Decimal rounds away from zero for
@@ -176,13 +186,20 @@ def compute_taxes(
     row the subtotal plus every amount above it. A rate-driven row's amount is base x rate,
     rounded to the currency; a hand-set row keeps its amount and its rate is worked back to
     3 decimals, or left unknown on a zero base. The form runs the very same rules, so what it
-    shows is what gets stored."""
+    shows is what gets stored.
+
+    Raises AmountTooLargeError as soon as the subtotal, a base, an amount or the total is
+    too large to store. Checking only the finished rows would be too late: compounding can
+    grow a value until rounding it needs more digits than the decimal context has, which
+    raises on its own."""
+    _check_amount(subtotal, "subtotal")
     computed: list[ComputedTax] = []
     above = Decimal(0)
     for position, row in enumerate(rows):
         # On the first row there is nothing above, so both choices give the same base.
         mode: TaxBaseMode = "subtotal" if position == 0 else row.base_mode
         base = subtotal + above if mode == "cumulative" else subtotal
+        _check_amount(base, f"base of tax row {position + 1}")
         if row.amount_set_by_hand:
             amount = row.amount if row.amount is not None else Decimal(0)
             rate: Decimal | None = None
@@ -195,10 +212,13 @@ def compute_taxes(
         else:
             rate = row.rate if row.rate is not None else Decimal(0)
             amount = money_round(base * rate / 100, minor_unit)
+        _check_amount(amount, f"amount of tax row {position + 1}")
         computed.append(
             ComputedTax(base_mode=mode, rate=rate, amount=amount, base_amount=base)
         )
         above += amount
+    # Only here: a running sum that no row is charged on is never stored.
+    _check_amount(subtotal + above, "total")
     return computed
 
 
@@ -804,7 +824,13 @@ async def update_invoice(
     # another project is starting anew, so that project must be invoiceable.
     if project.id != invoice.project_id and not is_invoiceable(project):
         raise ProjectNotInvoiceableError()
-    await _apply(db, invoice, data, project)
+    try:
+        await _apply(db, invoice, data, project)
+    except AmountTooLargeError:
+        # The amounts are only known once the new lines are on the invoice: without
+        # this, the refused values would be flushed by whatever uses the session next.
+        await db.rollback()
+        raise
     await db.commit()
     return invoice
 
@@ -1312,9 +1338,14 @@ async def _issue_in_slot(
     for line in invoice.lines:
         line.amount = money_round(line.quantity * line.unit_price, minor)
     invoice.subtotal = sum((line.amount for line in invoice.lines), Decimal(0))
-    computed = compute_taxes(
-        invoice.subtotal, [_tax_input(tax) for tax in invoice.taxes], minor
-    )
+    try:
+        computed = compute_taxes(
+            invoice.subtotal, [_tax_input(tax) for tax in invoice.taxes], minor
+        )
+    except AmountTooLargeError:
+        # Rolling back also returns the counter's value: nothing was issued.
+        await db.rollback()
+        raise
     for tax, result in zip(invoice.taxes, computed, strict=True):
         tax.base_mode = result.base_mode
         tax.rate = result.rate

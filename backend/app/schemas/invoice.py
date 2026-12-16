@@ -31,8 +31,9 @@ MAX_INVOICE_PERIOD_DAYS = 366
 # the database rather than as a validation error.
 _QUANTITY_LIMIT = Decimal(10) ** 7
 _UNIT_PRICE_LIMIT = Decimal(10) ** 10
-# NUMERIC(22, 4): a typed tax amount must fit the column it is stored in.
-_TAX_AMOUNT_LIMIT = Decimal(10) ** 18
+# Every stored invoice amount (subtotal, tax bases and amounts, total) is NUMERIC(22, 4),
+# which holds absolute values below this.
+AMOUNT_LIMIT = Decimal(10) ** 18
 _CURRENCY_SHAPE = re.compile(r"^[A-Z]{3}$")
 
 
@@ -153,10 +154,7 @@ class InvoiceTaxWrite(BaseModel):
             if self.amount is None:
                 raise ValueError("a hand-set tax row needs its amount")
             # The currency's own decimals are checked by the service, which knows them.
-            if (
-                abs(self.amount) >= _TAX_AMOUNT_LIMIT
-                or _decimal_places(self.amount) > 4
-            ):
+            if abs(self.amount) >= AMOUNT_LIMIT or _decimal_places(self.amount) > 4:
                 raise ValueError("amount is too large or has too many decimals")
             self.rate = None
         else:
