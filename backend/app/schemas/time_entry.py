@@ -6,16 +6,20 @@ from pydantic import BaseModel, model_validator
 
 # A week or a month from the UI; a year is generous headroom. Bounds every endpoint that
 # expands a caller-supplied [start_date, end_date] into a per-day list (list, report,
-# export, lock), since `date` alone accepts years 1-9999.
-MAX_PERIOD_DAYS = 366
+# export, lock), since `date` alone accepts years 1-9999. A span is `end_date - start_date`,
+# so the longest accepted range covers one more calendar day than this.
+MAX_PERIOD_SPAN_DAYS = 366
+
+# Enough for one request to clear a service line over the longest period, both ends included.
+MAX_TIME_ENTRIES_PER_REQUEST = MAX_PERIOD_SPAN_DAYS + 1
 
 
 def period_error(start_date: date_, end_date: date_) -> str | None:
     """The reason [start_date, end_date] is not an acceptable period, or None if it is."""
     if end_date < start_date:
         return "end_date must not be before start_date"
-    if (end_date - start_date).days > MAX_PERIOD_DAYS:
-        return f"date range must not exceed {MAX_PERIOD_DAYS} days"
+    if (end_date - start_date).days > MAX_PERIOD_SPAN_DAYS:
+        return f"date range must not exceed {MAX_PERIOD_SPAN_DAYS} days"
     return None
 
 

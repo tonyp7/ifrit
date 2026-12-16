@@ -8,10 +8,17 @@ from app.models.project import ProjectStatus, ProjectType, ReferenceKind, Uom
 
 # A guardrail against a runaway client or paste, far above what a real project carries.
 MAX_PROJECT_REFERENCES = 50
+MAX_PROJECT_MANAGERS = 200
+MAX_SERVICE_LINE_CONSULTANTS = 1000
+# A reorder sends every id the project has, and nothing limits how many milestones or
+# references that is, so these are far above what a project could realistically hold.
+MAX_BILLING_MILESTONE_ORDER_IDS = 1000
+MAX_PROJECT_REFERENCE_ORDER_IDS = 1000
 # What the name columns hold: a longer one would fail in the database, as a server error.
 _NAME_MAX = 255
 _REFERENCE_VALUE_MAX = 255
 _REFERENCE_LABEL_MAX = 100
+_MILESTONE_DESCRIPTION_MAX = 255
 
 
 class ProjectReferenceWrite(BaseModel):
@@ -50,7 +57,9 @@ class ProjectWrite(BaseModel):
     status: ProjectStatus = "draft"
     # Held/saved as part of the Project itself, not a separate child-entity flow with
     # its own create/update/delete endpoints.
-    project_manager_ids: list[uuid.UUID] = []
+    project_manager_ids: list[uuid.UUID] = Field(
+        default_factory=list, max_length=MAX_PROJECT_MANAGERS
+    )
 
     @model_validator(mode="after")
     def check_name(self) -> ProjectWrite:
@@ -83,7 +92,9 @@ class ServiceLineWrite(BaseModel):
     quantity: Decimal
     uom: Uom
     unit_price: Decimal
-    user_ids: list[uuid.UUID] = []
+    user_ids: list[uuid.UUID] = Field(
+        default_factory=list, max_length=MAX_SERVICE_LINE_CONSULTANTS
+    )
 
     @model_validator(mode="after")
     def check_amounts(self) -> ServiceLineWrite:
@@ -125,7 +136,7 @@ _MILESTONE_VALUE_LIMIT = Decimal(10) ** 10
 
 
 class BillingMilestoneWrite(BaseModel):
-    description: str = Field(max_length=255)
+    description: str = Field(max_length=_MILESTONE_DESCRIPTION_MAX)
     due_date: date | None = None
     # No percentage: it is always derived from the project's current contract value, so
     # storing one would let it drift from the value it was computed from.
@@ -144,7 +155,7 @@ class BillingMilestoneWrite(BaseModel):
 
 class BillingMilestoneOrder(BaseModel):
     # The project's complete list of milestone ids, in the new order.
-    ids: list[uuid.UUID]
+    ids: list[uuid.UUID] = Field(max_length=MAX_BILLING_MILESTONE_ORDER_IDS)
 
 
 class BillingMilestoneOut(BaseModel):
@@ -158,7 +169,7 @@ class BillingMilestoneOut(BaseModel):
 
 class ProjectReferenceOrder(BaseModel):
     # The project's complete list of reference ids, in the new order.
-    ids: list[uuid.UUID]
+    ids: list[uuid.UUID] = Field(max_length=MAX_PROJECT_REFERENCE_ORDER_IDS)
 
 
 class ProjectReferenceOut(BaseModel):

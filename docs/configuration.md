@@ -178,7 +178,7 @@ networks. The compose files add `127.0.0.1`, the web server inside the container
 | Variable | Example | What it does |
 |---|---|---|
 | `SEED_ADMIN_EMAIL` | `admin@your-company.example` | The sign-in email of the first administrator. |
-| `SEED_ADMIN_PASSWORD` | a long random value | Its password: at least 12 characters. |
+| `SEED_ADMIN_PASSWORD` | a long random value | Its password: 12 to 255 characters. |
 
 A new instance has no users, and these two settings do nothing on their own. Create the
 administrator once, after the stack is running:
@@ -319,7 +319,7 @@ The same variables for a quick local trial and for a real deployment:
 | `CORS_ORIGINS` | `["http://localhost"]` | `["https://ifrit.mydomain.com"]` |
 | `COOKIE_SECURE` | `false` | `true` |
 | `SEED_ADMIN_EMAIL` | the email you will sign in with | the first administrator's email |
-| `SEED_ADMIN_PASSWORD` | at least 12 characters | a long random secret |
+| `SEED_ADMIN_PASSWORD` | 12 to 255 characters | a long random secret |
 
 !!! warning
     `COOKIE_SECURE=false` and an `http://` origin are for a quick local test only. A real instance

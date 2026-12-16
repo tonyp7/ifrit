@@ -13,6 +13,9 @@ PASSWORD_MIN_LENGTH = 12
 PASSWORD_MAX_LENGTH = 255
 # What the column holds: a longer name would fail in the database, as a server error.
 FULL_NAME_MAX_LENGTH = 255
+# Far more than there are roles. It only keeps the list from being bounded by nothing but
+# the request body size.
+MAX_ROLES = 200
 VALID_ROLES = {"administrator", "manager", "consultant", "billing"}
 
 
@@ -58,7 +61,7 @@ class UserCreate(BaseModel):
     full_name: str = Field(max_length=FULL_NAME_MAX_LENGTH)
     name_id: str
     is_sso: bool = False
-    roles: list[str] = Field(min_length=1)
+    roles: list[str] = Field(min_length=1, max_length=MAX_ROLES)
     password: str | None = Field(
         default=None, min_length=PASSWORD_MIN_LENGTH, max_length=PASSWORD_MAX_LENGTH
     )
@@ -85,7 +88,7 @@ class UserUpdate(BaseModel):
     full_name: str = Field(max_length=FULL_NAME_MAX_LENGTH)
     name_id: str
     is_sso: bool
-    roles: list[str] = Field(min_length=1)
+    roles: list[str] = Field(min_length=1, max_length=MAX_ROLES)
     # Whether a password is required/allowed here depends on the transition
     # relative to the user's CURRENT is_sso, not derivable from this payload alone
     # (e.g. staying local doesn't require one; switching SSO -> local does), see

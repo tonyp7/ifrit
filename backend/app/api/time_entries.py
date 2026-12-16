@@ -1,14 +1,15 @@
 import uuid
 from datetime import date
-from typing import Literal
+from typing import Annotated, Literal
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
+from fastapi import APIRouter, Body, Depends, HTTPException, Query, Response, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.auth.dependencies import get_current_user, require_roles
 from app.core.db import get_db
 from app.models.user import User
 from app.schemas.time_entry import (
+    MAX_TIME_ENTRIES_PER_REQUEST,
     EligibleServiceLineListResponse,
     TimeEntryListResponse,
     TimeEntryLockRequest,
@@ -71,7 +72,10 @@ async def list_eligible_service_lines(
 
 @router.put("", response_model=list[TimeEntryUpsertResult])
 async def upsert_time_entries(
-    payload: list[TimeEntryUpsert],
+    # Stated on the body so it is checked before any item is validated.
+    payload: Annotated[
+        list[TimeEntryUpsert], Body(max_length=MAX_TIME_ENTRIES_PER_REQUEST)
+    ],
     response: Response,
     user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),

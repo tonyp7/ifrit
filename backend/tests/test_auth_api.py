@@ -4,6 +4,8 @@ import time
 import pytest
 
 from app.api import auth as auth_api
+from app.schemas.auth import LOGIN_EMAIL_MAX_LENGTH
+from app.schemas.user import PASSWORD_MAX_LENGTH
 from tests.factories import create_user
 
 
@@ -357,3 +359,54 @@ async def test_login_with_something_that_is_not_an_address_fails_generically(
 
     assert response.status_code == 401
     assert response.json()["detail"] == "Invalid email or password"
+
+
+@pytest.mark.parametrize(
+    ("email", "password"),
+    [
+        ("jane@example.com", "x" * (PASSWORD_MAX_LENGTH + 1)),
+        ("x" * (LOGIN_EMAIL_MAX_LENGTH + 1), "pw"),
+    ],
+    ids=["password", "email"],
+)
+async def test_login_refuses_a_value_over_its_maximum_length(
+    client, email: str, password: str
+) -> None:
+    response = await client.post(
+        "/api/auth/login", json={"email": email, "password": password}
+    )
+
+    assert response.status_code == 422
+    assert [error["type"] for error in response.json()["detail"]] == ["string_too_long"]
+    assert not response.cookies
+
+
+async def test_login_with_a_password_at_the_maximum_length(client, db_session) -> None:
+    password = "x" * PASSWORD_MAX_LENGTH
+    await create_user(
+        db_session,
+        name_id="jane@example.com",
+        password=password,
+        role_name="consultant",
+    )
+
+    response = await client.post(
+        "/api/auth/login", json={"email": "jane@example.com", "password": password}
+    )
+
+    assert response.status_code == 200
+
+
+async def test_login_with_a_padded_email_longer_than_a_stored_identity(
+    client, db_session
+) -> None:
+    await create_user(
+        db_session, name_id="jane@example.com", password="pw", role_name="consultant"
+    )
+    email = "jane@example.com".center(LOGIN_EMAIL_MAX_LENGTH)
+
+    response = await client.post(
+        "/api/auth/login", json={"email": email, "password": "pw"}
+    )
+
+    assert response.status_code == 200

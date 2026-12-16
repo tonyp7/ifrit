@@ -6,6 +6,7 @@ from sqlalchemy import select
 
 from app.core.config import settings
 from app.models.user import User
+from app.schemas.user import PASSWORD_MAX_LENGTH
 from scripts import seed_admin as seed_admin_script
 from tests.factories import create_user, ensure_role
 
@@ -841,7 +842,7 @@ async def test_over_long_sso_identity_is_rejected(client, db_session) -> None:
     await _admin_with_consultant_role(client, db_session)
 
     response = await client.post(
-        "/api/users", json=_user_payload("x" * 256, is_sso=True)
+        "/api/users", json=_user_payload("x" * (PASSWORD_MAX_LENGTH + 1), is_sso=True)
     )
 
     assert response.status_code == 422
@@ -974,3 +975,44 @@ async def test_seed_admin_finds_the_account_whatever_its_case(
 
     names = (await db_session.execute(select(User.name_id))).scalars().all()
     assert names == ["Admin@Example.com"]
+
+
+async def test_seed_admin_refuses_a_password_too_long_to_sign_in_with(
+    db_session, monkeypatch
+) -> None:
+    for role in ("administrator", "manager", "billing"):
+        await ensure_role(db_session, role)
+    monkeypatch.setattr(
+        seed_admin_script, "async_session_factory", lambda: nullcontext(db_session)
+    )
+    monkeypatch.setattr(settings, "seed_admin_email", "admin@example.com")
+    monkeypatch.setattr(
+        settings, "seed_admin_password", "x" * (PASSWORD_MAX_LENGTH + 1)
+    )
+
+    with pytest.raises(
+        RuntimeError, match=f"SEED_ADMIN_PASSWORD must be at most {PASSWORD_MAX_LENGTH}"
+    ):
+        await seed_admin_script.seed_admin()
+
+    assert (await db_session.execute(select(User.id))).all() == []
+
+
+async def test_seed_admin_rerun_ignores_the_password_length(
+    db_session, monkeypatch
+) -> None:
+    for role in ("administrator", "manager", "billing"):
+        await ensure_role(db_session, role)
+    monkeypatch.setattr(
+        seed_admin_script, "async_session_factory", lambda: nullcontext(db_session)
+    )
+    monkeypatch.setattr(settings, "seed_admin_email", "admin@example.com")
+    monkeypatch.setattr(settings, "seed_admin_password", "a-strong-password-123")
+    await seed_admin_script.seed_admin()
+    monkeypatch.setattr(
+        settings, "seed_admin_password", "x" * (PASSWORD_MAX_LENGTH + 1)
+    )
+
+    await seed_admin_script.seed_admin()
+
+    assert len((await db_session.execute(select(User.id))).all()) == 1

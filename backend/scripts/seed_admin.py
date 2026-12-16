@@ -24,6 +24,7 @@ from app.core.config import settings
 from app.core.db import async_session_factory
 from app.core.identity import normalize_identity
 from app.models.user import Role, User
+from app.schemas.user import PASSWORD_MAX_LENGTH
 from app.services.user_service import get_user_by_name_id
 
 _BOOTSTRAP_ROLE_NAMES = ["administrator", "manager", "billing"]
@@ -64,6 +65,12 @@ async def seed_admin() -> None:
                 f"Admin user {settings.seed_admin_email} already exists, added: {added}"
             )
             return
+
+        # Sign-in refuses a longer password, so the account would be created unusable.
+        if len(settings.seed_admin_password) > PASSWORD_MAX_LENGTH:
+            raise RuntimeError(
+                f"SEED_ADMIN_PASSWORD must be at most {PASSWORD_MAX_LENGTH} characters"
+            )
 
         user = User(
             name_id=normalize_identity(settings.seed_admin_email),
