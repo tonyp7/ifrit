@@ -158,8 +158,8 @@ _LIMITED: list[tuple[type[BaseModel], str, InstrumentedAttribute[Any]]] = [
 
 # Request text that needs no column limit, with the reason.
 _EXEMPT = {
-    "LoginRequest.email": "only compared with stored identities",
-    "LoginRequest.password": "only checked against a hash",
+    "LoginRequest.email": "only compared with stored identities, with its own limit",
+    "LoginRequest.password": "only checked against a hash, with its own limit",
     "PasswordResetRequest.new_password": "stored as a hash, with its own limit",
     "UserCreate.password": "stored as a hash, with its own limit",
     "UserUpdate.password": "stored as a hash, with its own limit",

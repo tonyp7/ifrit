@@ -23,9 +23,10 @@ TAX_LABEL_MAX = 100
 MAX_INVOICE_REFERENCES = MAX_PROJECT_REFERENCES
 DESCRIPTION_MAX = 500
 PARTY_NAME_MAX = 255
+VOID_REASON_MAX = 500
 # Long enough for a year of monthly invoicing to be fixed in one go, short enough that a
-# mistyped year cannot sum a decade of time entries.
-MAX_PERIOD_DAYS = 366
+# mistyped year cannot sum a decade of time entries. Counts both the first and the last day.
+MAX_INVOICE_PERIOD_DAYS = 366
 # The largest values NUMERIC(12, 5) and NUMERIC(14, 4) hold: anything larger would fail in
 # the database rather than as a validation error.
 _QUANTITY_LIMIT = Decimal(10) ** 7
@@ -41,14 +42,16 @@ def _decimal_places(value: Decimal) -> int:
 
 
 def check_period(start: date | None, end: date | None) -> None:
-    """Both dates or neither, in order, and no longer than MAX_PERIOD_DAYS."""
+    """Both dates or neither, in order, and no longer than MAX_INVOICE_PERIOD_DAYS."""
     if (start is None) != (end is None):
         raise ValueError("period_start and period_end must be given together")
     if start is not None and end is not None:
         if end < start:
             raise ValueError("period_end must not be before period_start")
-        if (end - start).days + 1 > MAX_PERIOD_DAYS:
-            raise ValueError(f"a period must be at most {MAX_PERIOD_DAYS} days long")
+        if (end - start).days + 1 > MAX_INVOICE_PERIOD_DAYS:
+            raise ValueError(
+                f"a period must be at most {MAX_INVOICE_PERIOD_DAYS} days long"
+            )
 
 
 class PartyWrite(BaseModel):
@@ -201,7 +204,9 @@ class GenerateTimeRequest(BaseModel):
 
     kind: Literal["time"]
     project_id: uuid.UUID
-    service_line_ids: list[uuid.UUID] = Field(min_length=1)
+    service_line_ids: list[uuid.UUID] = Field(
+        min_length=1, max_length=MAX_INVOICE_LINES
+    )
     period_start: date
     period_end: date
 
@@ -479,4 +484,4 @@ class VoidWrite(BaseModel):
     # Trimmed first, so a reason of only spaces counts as none.
     model_config = ConfigDict(str_strip_whitespace=True)
 
-    reason: str | None = Field(default=None, max_length=500)
+    reason: str | None = Field(default=None, max_length=VOID_REASON_MAX)

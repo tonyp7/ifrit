@@ -3,6 +3,7 @@ from httpx import Response
 from sqlalchemy import select
 
 from app.models.app_setting import AppSetting
+from app.settings_registry import BANNER_MESSAGE_MAX_LENGTH, DOCUMENT_NAME_MAX_LENGTH
 from tests.factories import create_user
 
 URL = "/api/settings"
@@ -280,7 +281,7 @@ async def test_document_name_is_stored_trimmed(client, db_session) -> None:
     assert await _rows(db_session) == {"document_name": "Tax Invoice"}
 
 
-@pytest.mark.parametrize("name", ["", "   ", "x" * 61, 5])
+@pytest.mark.parametrize("name", ["", "   ", "x" * (DOCUMENT_NAME_MAX_LENGTH + 1), 5])
 async def test_invalid_document_names_are_422_and_write_nothing(
     client, db_session, name
 ) -> None:
@@ -292,7 +293,9 @@ async def test_invalid_document_names_are_422_and_write_nothing(
 
 async def test_a_sixty_character_document_name_is_accepted(client, db_session) -> None:
     await _login(client, db_session, "administrator")
-    response = await client.patch(INVOICING_URL, json={"document_name": "x" * 60})
+    response = await client.patch(
+        INVOICING_URL, json={"document_name": "x" * DOCUMENT_NAME_MAX_LENGTH}
+    )
     assert response.status_code == 200
 
 
@@ -328,11 +331,17 @@ async def test_banner_message_is_kept_while_both_switches_are_off(
 async def test_banner_message_length_limit_is_200(client, db_session) -> None:
     await _login(client, db_session, "administrator")
     assert (
-        await client.patch(BANNER_URL, json={"message": "x" * 200})
+        await client.patch(
+            BANNER_URL, json={"message": "x" * BANNER_MESSAGE_MAX_LENGTH}
+        )
     ).status_code == 200
-    response = await client.patch(BANNER_URL, json={"message": "x" * 201})
+    response = await client.patch(
+        BANNER_URL, json={"message": "x" * (BANNER_MESSAGE_MAX_LENGTH + 1)}
+    )
     assert response.status_code == 422
-    assert (await client.get(BANNER_URL)).json()["message"] == "x" * 200
+    assert (await client.get(BANNER_URL)).json()[
+        "message"
+    ] == "x" * BANNER_MESSAGE_MAX_LENGTH
 
 
 async def test_banner_message_keeps_line_breaks(client, db_session) -> None:

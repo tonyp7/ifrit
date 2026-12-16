@@ -6,6 +6,9 @@ from pydantic import BaseModel, ConfigDict, Field
 # of that name would be unreachable.
 RESERVED_GROUP_NAMES = frozenset({"org-logo"})
 
+DOCUMENT_NAME_MAX_LENGTH = 60
+BANNER_MESSAGE_MAX_LENGTH = 200
+
 
 class PdfExportSettings(BaseModel):
     # Strict, so "25" or 25.0 is a validation error instead of being coerced into an int,
@@ -31,7 +34,9 @@ class InvoicingSettings(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True, str_strip_whitespace=True)
 
     # Some jurisdictions require the title "Tax Invoice" instead of "Invoice".
-    document_name: str = Field(default="Invoice", min_length=1, max_length=60)
+    document_name: str = Field(
+        default="Invoice", min_length=1, max_length=DOCUMENT_NAME_MAX_LENGTH
+    )
 
 
 class InformationBannerSettings(BaseModel):
@@ -45,7 +50,7 @@ class InformationBannerSettings(BaseModel):
     show_on_login: bool = False
     show_site_wide: bool = False
     # Short on purpose: it is a notice, and the sign-in page has to stay usable around it.
-    message: str = Field(default="", max_length=200)
+    message: str = Field(default="", max_length=BANNER_MESSAGE_MAX_LENGTH)
     # Stored as stable keys, not as the names of icons in a UI library.
     icon: Literal["none", "info", "warning"] = "info"
     color: Literal["neutral", "blue", "yellow", "red"] = "neutral"

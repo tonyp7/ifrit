@@ -80,7 +80,7 @@ The defaults match the database container above, so most values can stay. Check 
 | `STORAGE_ROOT` | Set it to any writable directory on your machine (the example value is a placeholder), for example `/home/you/ifrit-storage`. Uploaded files are stored there. |
 | `CORS_ORIGINS` | Keep `["http://localhost:5173"]`, the address of the frontend dev server. |
 | `COOKIE_SECURE` | Keep `false`: a local `http://` address cannot use secure cookies. |
-| `SEED_ADMIN_EMAIL`, `SEED_ADMIN_PASSWORD` | The administrator you will sign in with. The password needs at least 12 characters. |
+| `SEED_ADMIN_EMAIL`, `SEED_ADMIN_PASSWORD` | The administrator you will sign in with. The password needs 12 to 255 characters. |
 
 Every setting is described in [Configuration](configuration.md).
 
