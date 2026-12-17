@@ -10,6 +10,7 @@ It is a plain (synchronous) test on purpose: Alembic's env.py drives the migrati
 
 import asyncio
 import importlib.util
+import logging
 from collections.abc import Iterator
 from pathlib import Path
 
@@ -292,7 +293,16 @@ def test_the_invoice_checks_match_the_models() -> None:
     module_0005 = importlib.util.module_from_spec(spec_0005)
     spec_0005.loader.exec_module(module_0005)
 
+    # `0007` added the two checks on the issued PDF, and owns them.
+    path_0007 = BACKEND_DIR / "alembic" / "versions" / "0007_invoice_issued_pdf.py"
+    spec_0007 = importlib.util.spec_from_file_location("migration_0007", path_0007)
+    assert spec_0007 is not None and spec_0007.loader is not None
+    module_0007 = importlib.util.module_from_spec(spec_0007)
+    spec_0007.loader.exec_module(module_0007)
+
     model_invoice_checks = _model_checks(Invoice)
+    for name, condition in module_0007._CHECKS.items():
+        assert model_invoice_checks.pop(name) == condition
     assert (
         model_invoice_checks.pop("ck_invoices_payment_terms")
         == module_0005._PAYMENT_TERMS_CHECK
@@ -405,11 +415,33 @@ def test_a_draft_cannot_have_a_pdf_and_an_issued_invoice_may_lack_one(
         )
     )[0]["id"]
 
+    # On an issued invoice the two references move together.
+    for column in ("pdf_file_id", "issued_pdf_file_id"):
+        with pytest.raises(
+            asyncpg.CheckViolationError, match="ck_invoices_issued_pdf_current"
+        ):
+            asyncio.run(
+                _fetch(
+                    f"UPDATE invoices SET {column} = '{file_id}' "
+                    f"WHERE id = '{invoice_id}'"
+                )
+            )
     asyncio.run(
         _fetch(
-            f"UPDATE invoices SET pdf_file_id = '{file_id}' WHERE id = '{invoice_id}'"
+            f"UPDATE invoices SET pdf_file_id = '{file_id}', "
+            f"issued_pdf_file_id = '{file_id}' WHERE id = '{invoice_id}'"
         )
     )
+    with pytest.raises(
+        asyncpg.CheckViolationError, match="ck_invoices_issued_pdf_draft"
+    ):
+        asyncio.run(
+            _fetch(
+                "UPDATE invoices SET status = 'draft', number = NULL, invoice_date = NULL,"
+                " issued_at = NULL, currency_minor_unit = NULL, pdf_file_id = NULL "
+                f"WHERE id = '{invoice_id}'"
+            )
+        )
     with pytest.raises(asyncpg.CheckViolationError):
         asyncio.run(
             _fetch(
@@ -654,3 +686,204 @@ def test_case_only_duplicate_identities_stop_the_upgrade(scratch_database) -> No
     assert "lower" not in _identity_index()
     command.upgrade(scratch_database, "head")
     assert "lower" in _identity_index()
+
+
+# --- 0007: linking existing invoices to the PDF they were issued with ---------------------------
+
+
+def _seed_invoices_before_0007(
+    invoices: list[tuple[str, str, str | None]], files: list[tuple[str, str, int]]
+) -> None:
+    """Invoices as `(number, status, label of its current file)` and invoice files as
+    `(label, file name, minute it was made)`, inserted into a database still on `0006`.
+    A file's label is also its checksum, which is how the assertions find it again."""
+    statements = [
+        """INSERT INTO companies (id, legal_name, country_of_registration, is_vendor)
+           VALUES ('30000000-0000-0000-0000-000000000001', 'C', 'BE', true)""",
+        f"""INSERT INTO projects (id, name, vendor_company_id, client_company_id,
+                invoicing_currency, project_type, status)
+            VALUES ('{_PROJECT}', 'P', '30000000-0000-0000-0000-000000000001',
+                '30000000-0000-0000-0000-000000000001', 'EUR', 'time_and_material', 'active')""",
+    ]
+    for label, name, minute in files:
+        statements.append(
+            f"""WITH s AS (
+                INSERT INTO stored_files (id, checksum_sha256, size_bytes,
+                    detected_content_type, bucket_key, status)
+                VALUES (gen_random_uuid(), '{label}', 1, 'application/pdf', 'k/{label}', 'ready')
+                RETURNING id
+            )
+            INSERT INTO files (id, stored_file_id, kind, original_filename, created_at)
+            SELECT gen_random_uuid(), s.id, 'invoice', '{name}',
+                timestamptz '2026-12-01 10:00+00' + interval '{minute} minutes' FROM s"""
+        )
+    for number, status, label in invoices:
+        file_id = (
+            "NULL"
+            if label is None
+            else "(SELECT f.id FROM files f JOIN stored_files s ON s.id = f.stored_file_id"
+            f" WHERE s.checksum_sha256 = '{label}')"
+        )
+        voided_at = "now()" if status == "void" else "NULL"
+        statements.append(
+            f"""INSERT INTO invoices (id, status, number, project_id, currency_code,
+                bill_from_name, bill_to_name, subtotal, total, invoice_date, issued_at,
+                currency_minor_unit, voided_at, pdf_file_id)
+            VALUES (gen_random_uuid(), '{status}', '{number}', '{_PROJECT}', 'EUR', 'F', 'T',
+                0, 0, current_date, now(), 2, {voided_at}, {file_id})"""
+        )
+    asyncio.run(_execute(*statements))
+
+
+def _issued_links() -> dict[str, str | None]:
+    """Invoice number to the label of the file recorded as the one it was issued with."""
+    rows = asyncio.run(
+        _fetch(
+            "SELECT i.number, s.checksum_sha256 AS label FROM invoices i "
+            "LEFT JOIN files f ON f.id = i.issued_pdf_file_id "
+            "LEFT JOIN stored_files s ON s.id = f.stored_file_id"
+        )
+    )
+    return {row["number"]: row["label"] for row in rows}
+
+
+@pytest.mark.parametrize(
+    ("invoices", "files", "links", "reported"),
+    [
+        pytest.param(
+            [("INV-1", "issued", "a")],
+            [("a", "INV-1.pdf", 0)],
+            {"INV-1": "a"},
+            [],
+            id="issued",
+        ),
+        pytest.param(
+            [("INV-1", "issued", None), ("INV-2", "void", None)],
+            [],
+            {"INV-1": None, "INV-2": None},
+            [],
+            id="never-had-a-pdf",
+        ),
+        pytest.param(
+            [("INV-1", "void", "stamped"), ("INV-2", "issued", "other")],
+            [
+                ("original", "INV-1.pdf", 0),
+                ("stamped", "INV-1.pdf", 5),
+                ("other", "INV-2.pdf", 1),
+            ],
+            {"INV-1": "original", "INV-2": "other"},
+            [],
+            id="void-one-candidate",
+        ),
+        pytest.param(
+            [("INV-1", "void", "stamped")],
+            [("stamped", "INV-1.pdf", 5), ("unrelated", "INV-9.pdf", 0)],
+            {"INV-1": None},
+            ["INV-1"],
+            id="void-no-candidate",
+        ),
+        pytest.param(
+            [("INV-1", "void", "stamped")],
+            [
+                ("first", "INV-1.pdf", 0),
+                ("second", "INV-1.pdf", 1),
+                ("stamped", "INV-1.pdf", 5),
+            ],
+            {"INV-1": None},
+            ["INV-1"],
+            id="void-two-candidates",
+        ),
+        pytest.param(
+            [("2026/1", "void", "stamped-1"), ("2026:1", "void", "stamped-2")],
+            [
+                ("original-1", "2026-1.pdf", 0),
+                ("stamped-1", "2026-1.pdf", 5),
+                ("original-2", "2026-1.pdf", 10),
+                ("stamped-2", "2026-1.pdf", 15),
+            ],
+            {"2026/1": None, "2026:1": None},
+            ["2026/1", "2026:1"],
+            id="numbers-sharing-a-file-name",
+        ),
+        pytest.param(
+            [("2026/1", "void", "stamped-1"), ("2026:1", "void", "stamped-2")],
+            [
+                ("original", "2026-1.pdf", 0),
+                ("stamped-1", "2026-1.pdf", 5),
+                ("stamped-2", "2026-1.pdf", 15),
+            ],
+            {"2026/1": None, "2026:1": None},
+            ["2026/1", "2026:1"],
+            id="one-file-for-two-invoices",
+        ),
+        pytest.param(
+            [("INV-1", "void", "stamped")],
+            [("stamped", "INV-1.pdf", 5), ("later", "INV-1.pdf", 10)],
+            {"INV-1": None},
+            ["INV-1"],
+            id="same-name-made-later",
+        ),
+        pytest.param(
+            [("2026/1", "void", "stamped"), ("2026:1", "issued", "current")],
+            [("current", "2026-1.pdf", 0), ("stamped", "2026-1.pdf", 5)],
+            {"2026/1": None, "2026:1": "current"},
+            ["2026/1"],
+            id="same-name-in-use-by-another-invoice",
+        ),
+    ],
+)
+def test_existing_invoices_are_linked_to_their_issued_pdf_only_when_certain(
+    scratch_database,
+    caplog: pytest.LogCaptureFixture,
+    invoices: list[tuple[str, str, str | None]],
+    files: list[tuple[str, str, int]],
+    links: dict[str, str | None],
+    reported: list[str],
+) -> None:
+    command.upgrade(scratch_database, "0006")
+    _seed_invoices_before_0007(invoices, files)
+
+    with caplog.at_level(logging.WARNING, logger="alembic.runtime.migration"):
+        command.upgrade(scratch_database, "0007")
+
+    assert _issued_links() == links
+    warnings = [
+        record.getMessage()
+        for record in caplog.records
+        if "could not be identified" in record.getMessage()
+    ]
+    if reported:
+        (warning,) = warnings
+        assert set(warning.rsplit(": ", 1)[1].split(", ")) == set(reported)
+    else:
+        assert warnings == []
+
+
+def test_the_issued_pdf_link_survives_a_downgrade_and_a_new_upgrade(
+    scratch_database,
+) -> None:
+    command.upgrade(scratch_database, "0006")
+    _seed_invoices_before_0007(
+        [("INV-1", "void", "stamped"), ("INV-2", "issued", "other")],
+        [
+            ("original", "INV-1.pdf", 0),
+            ("stamped", "INV-1.pdf", 5),
+            ("other", "INV-2.pdf", 1),
+        ],
+    )
+    invoices_query = "SELECT id, number, status, pdf_file_id FROM invoices ORDER BY id"
+    files_query = "SELECT * FROM files ORDER BY id"
+    invoices = asyncio.run(_fetch(invoices_query))
+    files = asyncio.run(_fetch(files_query))
+    command.upgrade(scratch_database, "0007")
+    links = _issued_links()
+    assert links == {"INV-1": "original", "INV-2": "other"}
+
+    command.downgrade(scratch_database, "0006")
+
+    assert "issued_pdf_file_id" not in _columns("invoices")
+    assert asyncio.run(_fetch(invoices_query)) == invoices
+    assert asyncio.run(_fetch(files_query)) == files
+
+    command.upgrade(scratch_database, "0007")
+    assert _issued_links() == links
