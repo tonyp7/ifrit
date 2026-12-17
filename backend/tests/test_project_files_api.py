@@ -2,10 +2,12 @@ import uuid
 from pathlib import Path
 from typing import Any
 
+import pytest
 from sqlalchemy import func, select
 
 from app.models.file import File, FileTag, ProjectFile, ProjectFileTag, StoredFile
 from app.models.project import Project, ProjectStatus
+from app.services import file_storage_service
 from tests.conftest import TEST_MAX_UPLOAD_BYTES
 from tests.factories import create_project, create_user, ensure_role
 
@@ -30,6 +32,10 @@ async def _login(client, db_session, *roles: str) -> None:
 
 def _sample(extension: str) -> bytes:
     return (SAMPLES / f"sample{extension}").read_bytes()
+
+
+def _on_disk(root: Path) -> list[Path]:
+    return [p for p in root.rglob("*") if p.is_file() and ".tmp" not in p.parts]
 
 
 def _upload(name: str, data: bytes) -> dict[str, Any]:
@@ -195,14 +201,15 @@ async def test_oversized_upload_is_413_and_persists_nothing(client, db_session) 
 # --- delete -------------------------------------------------------------------------
 
 
-async def test_delete_removes_the_file_its_link_and_its_tags(
-    client, db_session
+async def test_delete_removes_the_file_its_link_its_tags_and_its_content(
+    client, db_session, _storage_settings
 ) -> None:
     project = await create_project(db_session)
     await _login(client, db_session, "manager")
     file_id = (await _post_file(client, project)).json()["file_id"]
     tag = await _tag_id(db_session, "contract")
     await client.put(f"{_files_url(project)}/{file_id}/tags/{tag}")
+    assert len(_on_disk(_storage_settings)) == 1
 
     response = await client.delete(f"{_files_url(project)}/{file_id}")
 
@@ -211,19 +218,98 @@ async def test_delete_removes_the_file_its_link_and_its_tags(
     assert await _count(db_session, File) == 0
     assert await _count(db_session, ProjectFile) == 0
     assert await _count(db_session, ProjectFileTag) == 0
-    # Other attachments may share the content, so it is left for the cleanup job.
-    assert await _count(db_session, StoredFile) == 1
+    assert await _count(db_session, StoredFile) == 0
+    assert _on_disk(_storage_settings) == []
 
 
-async def test_deleting_one_copy_keeps_the_other(client, db_session) -> None:
+async def test_deleting_one_copy_keeps_the_other_until_it_is_deleted_too(
+    client, db_session, _storage_settings
+) -> None:
     project = await create_project(db_session)
     await _login(client, db_session, "manager")
     first = (await _post_file(client, project)).json()["file_id"]
-    await _post_file(client, project)
+    second = (await _post_file(client, project)).json()["file_id"]
 
     await client.delete(f"{_files_url(project)}/{first}")
 
     assert len((await client.get(_files_url(project))).json()) == 1
+    download = await client.get(f"/api/files/{second}/content")
+    assert download.status_code == 200 and download.content == _sample(".pdf")
+
+    await client.delete(f"{_files_url(project)}/{second}")
+
+    assert await _count(db_session, StoredFile) == 0
+    assert _on_disk(_storage_settings) == []
+
+
+async def test_content_shared_by_two_projects_goes_with_the_last_one(
+    client, db_session, _storage_settings
+) -> None:
+    project_a = await create_project(db_session, name="A")
+    project_b = await create_project(db_session, name="B")
+    await _login(client, db_session, "manager")
+    first = (await _post_file(client, project_a)).json()["file_id"]
+    second = (await _post_file(client, project_b)).json()["file_id"]
+
+    response = await client.delete(f"{_files_url(project_a)}/{first}")
+
+    assert response.status_code == 204
+    download = await client.get(f"/api/files/{second}/content")
+    assert download.status_code == 200 and download.content == _sample(".pdf")
+
+    response = await client.delete(f"{_files_url(project_b)}/{second}")
+
+    assert response.status_code == 204
+    assert await _count(db_session, StoredFile) == 0
+    assert _on_disk(_storage_settings) == []
+
+
+async def test_a_delete_succeeds_when_the_disk_file_cannot_be_removed(
+    client, db_session, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    project = await create_project(db_session)
+    await _login(client, db_session, "manager")
+    file_id = (await _post_file(client, project)).json()["file_id"]
+
+    async def failing(path: Path) -> None:
+        raise PermissionError
+
+    monkeypatch.setattr(file_storage_service, "_discard", failing)
+    response = await client.delete(f"{_files_url(project)}/{file_id}")
+
+    assert response.status_code == 204
+    assert (await client.get(_files_url(project))).json() == []
+
+
+async def test_a_closed_projects_file_keeps_its_content(
+    client, db_session, _storage_settings
+) -> None:
+    project = await create_project(db_session)
+    await _login(client, db_session, "manager")
+    file_id = (await _post_file(client, project)).json()["file_id"]
+    project.status = "closed"
+    await db_session.commit()
+
+    response = await client.delete(f"{_files_url(project)}/{file_id}")
+
+    assert response.status_code == 409
+    assert await _count(db_session, StoredFile) == 1
+    assert len(_on_disk(_storage_settings)) == 1
+
+
+async def test_a_deleted_projects_files_keep_their_content(
+    client, db_session, _storage_settings
+) -> None:
+    project = await create_project(db_session)
+    await _login(client, db_session, "manager")
+    await _post_file(client, project)
+
+    assert (
+        await client.post(f"/api/projects/{project.id}/deactivate")
+    ).status_code == 204
+
+    assert await _count(db_session, StoredFile) == 1
+    assert len(_on_disk(_storage_settings)) == 1
 
 
 async def test_deleting_an_unknown_file_is_404(client, db_session) -> None:

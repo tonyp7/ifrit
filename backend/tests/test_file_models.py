@@ -55,7 +55,8 @@ async def test_deleting_a_link_row_removes_its_file_record(db_session: AsyncSess
     await db_session.commit()
 
     assert await _count(db_session, File) == 0
-    # Stored content is never removed by this path (RESTRICT / cleanup job).
+    # Deleting rows never cascades to stored content: the application deletes it
+    # explicitly once nothing refers to it.
     assert await _count(db_session, StoredFile) == 1
 
 

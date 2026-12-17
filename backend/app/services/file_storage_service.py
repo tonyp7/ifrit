@@ -31,10 +31,9 @@ from typing import IO, Literal, cast
 import magic
 from fastapi import UploadFile
 from PIL import Image, ImageOps, UnidentifiedImageError
-from sqlalchemy import delete, select
+from sqlalchemy import delete, exists, select
 from sqlalchemy.dialects.postgresql import insert as pg_insert
-from sqlalchemy.engine import CursorResult
-from sqlalchemy.exc import IntegrityError
+from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
@@ -55,6 +54,9 @@ MAX_IMAGE_PIXELS = 25_000_000
 
 DISPLAY_NAME_MAX_LENGTH = 255
 _HASH_CHUNK_BYTES = 1024 * 1024
+# How often to retry storing content whose existing row was deleted between finding it and
+# locking it. Losing that race once is rare, so running out means something else is wrong.
+_STORE_ATTEMPTS = 5
 # libmagic needs only the start of a file to identify an image.
 _SNIFF_BYTES = 4096
 # Legacy Office files only reveal which application made them deeper in the file; with
@@ -440,39 +442,103 @@ async def _store_content(
     Returns the row and the path of a newly written disk file (None if the content
     was already stored and nothing was written). The staged file is moved into place
     only when new; otherwise it is left for the caller to discard."""
-    bucket_key = _bucket_key(prepared.checksum, prepared.extension)
-    inserted_id = (
-        await db.execute(
-            pg_insert(StoredFile)
-            .values(
-                id=uuid.uuid4(),
-                checksum_sha256=prepared.checksum,
-                size_bytes=prepared.size_bytes,
-                detected_content_type=prepared.content_type,
-                bucket_key=bucket_key,
-                status="ready",
+    for _ in range(_STORE_ATTEMPTS):
+        bucket_key = _bucket_key(prepared.checksum, prepared.extension)
+        inserted_id = (
+            await db.execute(
+                pg_insert(StoredFile)
+                .values(
+                    id=uuid.uuid4(),
+                    checksum_sha256=prepared.checksum,
+                    size_bytes=prepared.size_bytes,
+                    detected_content_type=prepared.content_type,
+                    bucket_key=bucket_key,
+                    status="ready",
+                )
+                .on_conflict_do_nothing(index_elements=[StoredFile.checksum_sha256])
+                .returning(StoredFile.id)
             )
-            .on_conflict_do_nothing(index_elements=[StoredFile.checksum_sha256])
-            .returning(StoredFile.id)
-        )
-    ).scalar_one_or_none()
+        ).scalar_one_or_none()
 
-    if inserted_id is None:
-        # Identical content is already stored: refer to it instead of writing again.
+        if inserted_id is not None:
+            written = await asyncio.to_thread(
+                _move_into_place, prepared.tmp_path, bucket_key
+            )
+            stored = (
+                await db.execute(select(StoredFile).where(StoredFile.id == inserted_id))
+            ).scalar_one()
+            return stored, written
+
+        # Identical content is already stored: refer to it instead of writing again. The
+        # lock keeps it from being deleted as unreferenced before this transaction has
+        # committed the attachment that will refer to it.
         existing = (
             await db.execute(
-                select(StoredFile).where(
-                    StoredFile.checksum_sha256 == prepared.checksum
-                )
+                select(StoredFile)
+                .where(StoredFile.checksum_sha256 == prepared.checksum)
+                .with_for_update(read=True, key_share=True)
             )
-        ).scalar_one()
-        return existing, None
+        ).scalar_one_or_none()
+        if existing is not None:
+            return existing, None
+        # Its last attachment was removed in the meantime and the row is gone, so this
+        # is new content after all.
 
-    written = await asyncio.to_thread(_move_into_place, prepared.tmp_path, bucket_key)
-    stored = (
-        await db.execute(select(StoredFile).where(StoredFile.id == inserted_id))
-    ).scalar_one()
-    return stored, written
+    raise RuntimeError("Stored content kept disappearing while it was being attached")
+
+
+async def release_stored_content(db: AsyncSession, stored_file_id: uuid.UUID) -> None:
+    """Deletes stored content, row and disk file, if no attachment refers to it any more.
+
+    Call it only after the removal of an attachment has been committed. It works in a
+    transaction of its own on a separate session: of two requests removing the last two
+    attachments at once, the later one to get the lock then sees that neither is left, and
+    a failure here cannot undo or fail the removal the user asked for. Failures are logged,
+    never raised; the worst they leave behind is unreferenced content.
+    """
+    try:
+        async with AsyncSession(db.bind) as session, session.begin():
+            bucket_key = (
+                await session.execute(
+                    select(StoredFile.bucket_key)
+                    .where(StoredFile.id == stored_file_id)
+                    .with_for_update()
+                )
+            ).scalar_one_or_none()
+            if bucket_key is None:
+                return
+            # A separate statement from the lock above, so it sees any attachment
+            # committed by an upload that held the row until just now.
+            referenced = (
+                await session.execute(
+                    select(exists().where(File.stored_file_id == stored_file_id))
+                )
+            ).scalar_one()
+            if referenced:
+                return
+            await session.execute(
+                delete(StoredFile).where(StoredFile.id == stored_file_id)
+            )
+    except (SQLAlchemyError, OSError) as err:
+        logger.error(
+            "Unreferenced stored content %s was not deleted: %s",
+            stored_file_id,
+            type(err).__name__,
+        )
+        return
+
+    # Only now that the row's deletion is committed: removing the file first would leave
+    # a row pointing at nothing if the commit failed. Paths are never reused, so this
+    # cannot hit the file of a newer upload of the same content.
+    try:
+        await _discard(resolve_storage_path(bucket_key))
+    except (OSError, StoragePathError) as err:
+        # The error type only: the message of an OSError carries the storage path.
+        logger.error(
+            "Disk file of deleted stored content %s was not removed: %s",
+            stored_file_id,
+            type(err).__name__,
+        )
 
 
 @dataclass(frozen=True)
@@ -563,15 +629,7 @@ async def attach_setting_file(
         written: Path | None = None
         try:
             stored, written = await _store_content(db, prepared)
-            await db.execute(
-                delete(File).where(
-                    File.id.in_(
-                        select(SettingFile.file_id).where(
-                            SettingFile.setting_key == setting_key
-                        )
-                    )
-                )
-            )
+            replaced = await _delete_setting_attachment(db, setting_key)
             file = File(
                 stored_file_id=stored.id,
                 kind="setting",
@@ -604,6 +662,8 @@ async def attach_setting_file(
         else:
             # Only still present when the content was already stored.
             await _discard(prepared.tmp_path)
+            for stored_file_id in replaced:
+                await release_stored_content(db, stored_file_id)
             return loaded
     raise AssertionError("unreachable")  # pragma: no cover
 
@@ -692,20 +752,33 @@ async def read_setting_file_bytes(
     return await asyncio.to_thread(path.read_bytes)
 
 
-async def delete_setting_file(db: AsyncSession, setting_key: SettingKey) -> bool:
-    """Removes a single-slot setting's file. Setting files keep no history, so the
-    record is deleted outright; the stored content stays until the cleanup job."""
+async def _delete_setting_attachment(
+    db: AsyncSession, setting_key: SettingKey
+) -> list[uuid.UUID]:
+    """Deletes the attachment in a single-slot setting, without committing. Returns the id
+    of the content it referred to, or nothing if the slot was empty."""
     result = await db.execute(
-        delete(File).where(
+        delete(File)
+        .where(
             File.id.in_(
                 select(SettingFile.file_id).where(
                     SettingFile.setting_key == setting_key
                 )
             )
         )
+        .returning(File.stored_file_id)
     )
+    return list(result.scalars())
+
+
+async def delete_setting_file(db: AsyncSession, setting_key: SettingKey) -> bool:
+    """Removes a single-slot setting's file. Setting files keep no history, so the
+    record is deleted outright, and so is its content unless something else uses it."""
+    removed = await _delete_setting_attachment(db, setting_key)
     await db.commit()
-    return cast(CursorResult[tuple[()]], result).rowcount > 0
+    for stored_file_id in removed:
+        await release_stored_content(db, stored_file_id)
+    return bool(removed)
 
 
 async def get_file(db: AsyncSession, file_id: uuid.UUID) -> File | None:

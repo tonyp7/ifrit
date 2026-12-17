@@ -73,8 +73,8 @@ class File(Base):
     id: Mapped[uuid.UUID] = mapped_column(
         UUID(as_uuid=True), primary_key=True, default=uuid.uuid4
     )
-    # RESTRICT: stored content is only removed by the (deferred) cleanup job once no
-    # attachment refers to it, never as a side effect of deleting an attachment.
+    # RESTRICT: stored content may be shared, so it is deleted explicitly and only once no
+    # attachment refers to it, never as a cascade of deleting one attachment.
     stored_file_id: Mapped[uuid.UUID] = mapped_column(
         UUID(as_uuid=True),
         ForeignKey("stored_files.id", ondelete="RESTRICT"),

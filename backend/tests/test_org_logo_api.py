@@ -1,13 +1,15 @@
 import io
 import uuid
+from pathlib import Path
 from typing import Any
 
+import pytest
 from PIL import Image
 from sqlalchemy import func, select
 
-from app.models.file import File
+from app.models.file import File, StoredFile
 from tests.conftest import TEST_MAX_UPLOAD_BYTES
-from tests.factories import create_user
+from tests.factories import create_project, create_user, ensure_role
 from tests.image_helpers import jpeg_bytes, png_bytes, webp_bytes
 
 LOGO_URL = "/api/settings/org-logo"
@@ -225,3 +227,111 @@ async def test_a_chunked_body_over_the_limit_is_cut_off(client, db_session) -> N
     )
 
     assert response.status_code == 413
+
+
+# --- the previous logo's content ---------------------------------------------------------
+
+
+def _on_disk(root: Path) -> set[Path]:
+    return {p for p in root.rglob("*") if p.is_file() and ".tmp" not in p.parts}
+
+
+async def _stored_count(db_session) -> int:
+    return (
+        await db_session.execute(select(func.count()).select_from(StoredFile))
+    ).scalar_one()
+
+
+async def test_replacing_deletes_the_previous_logos_content(
+    client, db_session, _storage_settings
+) -> None:
+    await _login(client, db_session, "administrator")
+    await client.put(LOGO_URL, files=_logo(png_bytes(), "one.png"))
+    before = _on_disk(_storage_settings)
+
+    response = await client.put(
+        LOGO_URL, files=_logo(jpeg_bytes(), "two.jpg", "image/jpeg")
+    )
+
+    assert response.status_code == 200
+    after = _on_disk(_storage_settings)
+    assert len(before) == len(after) == 1
+    assert before.isdisjoint(after)
+    assert await _stored_count(db_session) == 1
+
+
+async def test_uploading_the_same_logo_again_keeps_its_content(
+    client, db_session, _storage_settings
+) -> None:
+    await _login(client, db_session, "administrator")
+    await client.put(LOGO_URL, files=_logo(png_bytes(), "one.png"))
+    before = _on_disk(_storage_settings)
+
+    again = await client.put(LOGO_URL, files=_logo(png_bytes(), "again.png"))
+
+    assert again.status_code == 200
+    assert _on_disk(_storage_settings) == before
+    assert await _stored_count(db_session) == 1
+    served = await client.get(f"/api/files/{again.json()['file_id']}/content")
+    assert served.status_code == 200
+
+
+async def test_a_rejected_replacement_keeps_the_logos_content(
+    client, db_session, _storage_settings
+) -> None:
+    await _login(client, db_session, "administrator")
+    await client.put(LOGO_URL, files=_logo(png_bytes(), "current.png"))
+    before = _on_disk(_storage_settings)
+
+    response = await client.put(LOGO_URL, files=_logo(b"<?php ?>", "a.png"))
+
+    assert response.status_code == 415
+    assert _on_disk(_storage_settings) == before
+    assert await _stored_count(db_session) == 1
+
+
+async def test_removing_deletes_the_logos_content(
+    client, db_session, _storage_settings
+) -> None:
+    await _login(client, db_session, "administrator")
+    await client.put(LOGO_URL, files=_logo(png_bytes(), "a.png"))
+
+    assert (await client.delete(LOGO_URL)).status_code == 204
+
+    assert _on_disk(_storage_settings) == set()
+    assert await _stored_count(db_session) == 0
+
+
+@pytest.mark.parametrize("action", ["replace", "remove"])
+async def test_logo_content_shared_with_a_project_document_is_kept(
+    client, db_session, _storage_settings, action: str
+) -> None:
+    user = await create_user(
+        db_session, name_id="both@example.com", password="pw", role_name="administrator"
+    )
+    await db_session.refresh(user, attribute_names=["roles"])
+    user.roles.append(await ensure_role(db_session, "manager"))
+    await db_session.commit()
+    signed_in = await client.post(
+        "/api/auth/login", json={"email": "both@example.com", "password": "pw"}
+    )
+    assert signed_in.status_code == 200
+    project = await create_project(db_session)
+    data = png_bytes()
+    assert (await client.put(LOGO_URL, files=_logo(data, "a.png"))).status_code == 200
+    document = await client.post(
+        f"/api/projects/{project.id}/files", files=_logo(data, "a.png")
+    )
+    assert document.status_code == 201
+    assert await _stored_count(db_session) == 1
+
+    if action == "replace":
+        response = await client.put(
+            LOGO_URL, files=_logo(jpeg_bytes(), "two.jpg", "image/jpeg")
+        )
+        assert response.status_code == 200
+    else:
+        assert (await client.delete(LOGO_URL)).status_code == 204
+
+    download = await client.get(f"/api/files/{document.json()['file_id']}/content")
+    assert download.status_code == 200
