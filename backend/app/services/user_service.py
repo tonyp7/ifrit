@@ -87,8 +87,10 @@ async def list_users(
         stmt = stmt.join(User.roles).where(Role.name == role)
         count_stmt = count_stmt.join(User.roles).where(Role.name == role)
     if search:
-        pattern = f"%{search}%"
-        condition = or_(User.full_name.ilike(pattern), User.name_id.ilike(pattern))
+        condition = or_(
+            User.full_name.icontains(search, autoescape=True),
+            User.name_id.icontains(search, autoescape=True),
+        )
         stmt = stmt.where(condition)
         count_stmt = count_stmt.where(condition)
     total = (await db.execute(count_stmt)).scalar_one()

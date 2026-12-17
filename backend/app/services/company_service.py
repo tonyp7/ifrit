@@ -51,9 +51,9 @@ async def list_companies(
     )
 
     if search:
-        pattern = f"%{search}%"
         match = or_(
-            Company.legal_name.ilike(pattern), Company.trading_name.ilike(pattern)
+            Company.legal_name.icontains(search, autoescape=True),
+            Company.trading_name.icontains(search, autoescape=True),
         )
         stmt = stmt.where(match)
         count_stmt = count_stmt.where(match)

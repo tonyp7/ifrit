@@ -301,7 +301,7 @@ async def list_projects(
             Project.project_type.in_(INVOICEABLE_TYPES),
         ]
     if search:
-        filters.append(Project.name.ilike(f"%{search}%"))
+        filters.append(Project.name.icontains(search, autoescape=True))
     rows = (
         await db.execute(
             select(Project, client)

@@ -126,7 +126,7 @@ async def list_projects(
 
     filters: list[ColumnElement[bool]] = [Project.is_active.is_(True)]
     if search:
-        filters.append(Project.name.ilike(f"%{search}%"))
+        filters.append(Project.name.icontains(search, autoescape=True))
     if mine_only_for is not None:
         filters.append(Project.project_managers.any(User.id == mine_only_for))
     base = select(Project).where(*filters)
