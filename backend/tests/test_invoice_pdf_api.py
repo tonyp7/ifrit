@@ -9,6 +9,7 @@ from sqlalchemy import select
 
 from app.core.clock import server_today
 from app.models.file import File, StoredFile
+from app.models.invoice import Invoice
 from app.pdf import format as fmt
 from app.pdf import runner
 from app.pdf.errors import PdfEngineError
@@ -305,6 +306,32 @@ async def test_a_void_invoice_downloads_the_stamped_pdf(client, db_session) -> N
         after.headers["content-disposition"]
         == f'inline; filename="{issued["number"]}.pdf"'
     )
+
+
+async def test_nobody_can_download_the_original_of_a_void_invoice(
+    client, db_session
+) -> None:
+    await login(client, db_session, "billing")
+    project = await make_project(db_session)
+    issued = await _issued(client, project)
+    original = (await client.get(f"{URL}/{issued['id']}/pdf")).content
+    voided = await client.post(f"{URL}/{issued['id']}/void", json={})
+    assert voided.status_code == 200
+
+    invoice = await db_session.get(Invoice, issued["id"])
+    assert invoice is not None
+    await db_session.refresh(invoice)
+    original_id = invoice.issued_pdf_file_id
+    assert original_id is not None and original_id != invoice.pdf_file_id
+
+    download = await client.get(f"{URL}/{issued['id']}/pdf")
+    assert download.status_code == 200 and download.content != original
+    pages = PdfReader(io.BytesIO(download.content)).pages
+    assert all("VOIDED" in page.extract_text() for page in pages)
+    assert (await client.get(f"/api/files/{original_id}/content")).status_code == 403
+    await client.post("/api/auth/logout")
+    await login(client, db_session, "administrator")
+    assert (await client.get(f"/api/files/{original_id}/content")).status_code == 403
 
 
 async def test_voiding_twice_is_409_and_stamps_nothing_more(client, db_session) -> None:

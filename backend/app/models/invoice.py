@@ -254,10 +254,19 @@ class Invoice(Base):
         UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"), nullable=True
     )
     void_reason: Mapped[str | None] = mapped_column(String(500), nullable=True)
-    # The PDF made when the invoice was issued, and the document that was sent: never
-    # rendered again. Empty on a draft, and on an invoice issued before PDFs were kept.
-    # RESTRICT: the file cannot be deleted while the invoice refers to it.
+    # The invoice's current PDF, the one that is downloaded: the file made when it was
+    # issued, and after a void the copy of it stamped as void. Empty on a draft, and on an
+    # invoice issued before PDFs were kept. RESTRICT: the file cannot be deleted while the
+    # invoice refers to it.
     pdf_file_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True),
+        ForeignKey("files.id", ondelete="RESTRICT"),
+        nullable=True,
+    )
+    # The PDF the invoice was issued with, the document that was sent. Set once at issue
+    # and left alone by a void, so it stays findable and protected. Never served. Empty
+    # where `pdf_file_id` is, and on older void invoices whose original could not be told.
+    issued_pdf_file_id: Mapped[uuid.UUID | None] = mapped_column(
         UUID(as_uuid=True),
         ForeignKey("files.id", ondelete="RESTRICT"),
         nullable=True,
@@ -335,7 +344,17 @@ class Invoice(Base):
         CheckConstraint(
             "status <> 'draft' OR pdf_file_id IS NULL", name="ck_invoices_pdf_draft"
         ),
+        CheckConstraint(
+            "status <> 'draft' OR issued_pdf_file_id IS NULL",
+            name="ck_invoices_issued_pdf_draft",
+        ),
+        # Until a void the current PDF is the issued one.
+        CheckConstraint(
+            "status <> 'issued' OR issued_pdf_file_id IS NOT DISTINCT FROM pdf_file_id",
+            name="ck_invoices_issued_pdf_current",
+        ),
         Index("ix_invoices_pdf_file_id", "pdf_file_id"),
+        Index("uq_invoices_issued_pdf_file_id", "issued_pdf_file_id", unique=True),
         Index("ix_invoices_project_id_status", "project_id", "status"),
         Index(
             "uq_invoices_number",

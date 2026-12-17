@@ -1397,7 +1397,7 @@ async def _issue_in_slot(
             kind="invoice",
             uploaded_by=user_id,
         )
-        invoice.pdf_file_id = stored.file.id
+        invoice.pdf_file_id = invoice.issued_pdf_file_id = stored.file.id
         await db.commit()
     except PdfError as err:
         await db.rollback()
@@ -1454,7 +1454,8 @@ async def void(
     stored: file_storage_service.StoredGeneratedFile | None = None
     try:
         if stamped is not None:
-            # A second file: the issued original stays in storage, no longer referenced.
+            # A second file. Only `pdf_file_id` moves to it: `issued_pdf_file_id` stays on
+            # the original, which keeps that file findable and protected from deletion.
             stored = await file_storage_service.store_generated_file(
                 db,
                 content=stamped,

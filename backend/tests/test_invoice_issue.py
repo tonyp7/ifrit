@@ -544,6 +544,7 @@ async def test_issuing_stores_the_pdf_and_links_it(
     )
 
     assert issued.pdf_file_id is not None
+    assert issued.issued_pdf_file_id == issued.pdf_file_id
     file = await file_storage_service.get_file(db_session, issued.pdf_file_id)
     assert file is not None and file.kind == "invoice"
     assert file.original_filename == "INV-2026-0001.pdf"
@@ -619,7 +620,7 @@ async def test_a_pdf_that_cannot_be_made_issues_nothing(
     assert reloaded is not None
     await db_session.refresh(reloaded)
     assert reloaded.status == "draft" and reloaded.number is None
-    assert reloaded.pdf_file_id is None
+    assert reloaded.pdf_file_id is None and reloaded.issued_pdf_file_id is None
     assert await db_session.get(InvoiceNumberCounter, ("invoice", "2026")) is None
     count = (
         await db_session.execute(select(func.count()).select_from(File))
@@ -683,7 +684,7 @@ async def test_a_draft_has_no_pdf_and_a_duplicate_does_not_copy_it(db_session) -
 
     copy = await invoice_service.duplicate_invoice(db_session, source, user.id)
 
-    assert copy.pdf_file_id is None
+    assert copy.pdf_file_id is None and copy.issued_pdf_file_id is None
 
 
 async def test_an_invoice_file_cannot_be_deleted_while_the_invoice_refers_to_it(
@@ -765,7 +766,8 @@ async def test_an_invoice_issued_before_pdfs_were_kept_is_voided_without_a_file(
 
     voided = await invoice_service.void(db_session, legacy.id, None, user.id)
 
-    assert voided is not None and voided.status == "void" and voided.pdf_file_id is None
+    assert voided is not None and voided.status == "void"
+    assert voided.pdf_file_id is None and voided.issued_pdf_file_id is None
     count = (
         await db_session.execute(select(func.count()).select_from(File))
     ).scalar_one()
@@ -798,7 +800,8 @@ async def test_a_pdf_that_cannot_be_marked_leaves_the_invoice_issued(
     assert reloaded is not None
     await db_session.refresh(reloaded)
     assert reloaded.status == "issued" and reloaded.voided_at is None
-    assert reloaded.void_reason is None and reloaded.pdf_file_id == original_id
+    assert reloaded.void_reason is None
+    assert reloaded.pdf_file_id == reloaded.issued_pdf_file_id == original_id
     count = (
         await db_session.execute(select(func.count()).select_from(File))
     ).scalar_one()
@@ -860,3 +863,32 @@ async def test_deleting_unrelated_attachments_keeps_a_voided_invoices_original_p
 
     kept = await file_storage_service.get_file(db_session, original_id)
     assert kept is not None and _stored_bytes(kept) == original_bytes
+
+
+async def test_a_void_leaves_the_invoice_linked_to_the_pdf_it_was_issued_with(
+    db_session,
+) -> None:
+    user, issued = await _issued_with_pdf(db_session)
+    invoice_id, original_id = issued.id, issued.pdf_file_id
+    assert original_id is not None
+
+    await invoice_service.void(db_session, invoice_id, None, user.id)
+
+    reloaded = await db_session.get(Invoice, invoice_id)
+    assert reloaded is not None
+    await db_session.refresh(reloaded)
+    assert reloaded.issued_pdf_file_id == original_id
+    assert reloaded.pdf_file_id is not None and reloaded.pdf_file_id != original_id
+
+
+async def test_the_original_of_a_void_invoice_cannot_be_deleted(db_session) -> None:
+    # After the void only `issued_pdf_file_id` points at this row, so it is that foreign
+    # key alone that has to refuse.
+    user, issued = await _issued_with_pdf(db_session)
+    original_id = issued.pdf_file_id
+    assert original_id is not None
+    await invoice_service.void(db_session, issued.id, None, user.id)
+
+    with pytest.raises(IntegrityError, match="invoices_issued_pdf_file_id_fkey"):
+        await db_session.execute(delete(File).where(File.id == original_id))
+    await db_session.rollback()
