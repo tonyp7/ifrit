@@ -15,6 +15,7 @@
 | app/auth/security.py                        |       44 |        0 |        4 |        1 |     98% |   72-\>74 |
 | app/core/body\_limit.py                     |       33 |        4 |       12 |        1 |     89% |31-32, 40-41 |
 | app/core/db.py                              |       11 |        2 |        0 |        0 |     82% |     17-18 |
+| app/main.py                                 |       53 |        1 |        6 |        1 |     97% |        64 |
 | app/pdf/odt.py                              |      212 |       16 |       88 |        9 |     90% |60-\>58, 64-65, 139, 161-162, 173-175, 211, 214, 256-\>exit, 274-277, 288, 314 |
 | app/pdf/runner.py                           |      140 |       12 |       18 |        1 |     92% |217-219, 255-265, 267-268 |
 | app/pdf/validate.py                         |      176 |        4 |       86 |        1 |     98% |84-85, 102-103, 248-\>244 |
@@ -31,9 +32,9 @@
 | app/services/report\_export\_service.py     |      388 |        4 |       98 |        7 |     98% |84-\>87, 102-\>100, 104, 126-\>123, 128, 854, 868 |
 | app/services/time\_entry\_service.py        |      185 |        3 |       64 |        4 |     97% |501, 540-\>553, 614, 704 |
 | app/services/user\_service.py               |      104 |        1 |       20 |        1 |     98% |       118 |
-| **TOTAL**                                   | **5303** |  **138** | **1082** |   **79** | **97%** |           |
+| **TOTAL**                                   | **5337** |  **139** | **1088** |   **80** | **97%** |           |
 
-54 files skipped due to complete coverage.
+53 files skipped due to complete coverage.
 
 
 ## Setup coverage badge
