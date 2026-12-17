@@ -19,6 +19,9 @@ services:
     # ghcr.io/tonyp7/ifrit:4.0.1 for anything you intend to keep.
     image: ghcr.io/tonyp7/ifrit:latest
     restart: unless-stopped
+    # On stop, the app gives requests in flight 20 s to finish. Docker's default is to kill
+    # the container after 10 s.
+    stop_grace_period: 30s
     # Nothing in the container needs more than this: the entrypoint starts as root only to repair
     # the storage folder's owner and drop to an unprivileged user, so it needs these three.
     security_opt:
