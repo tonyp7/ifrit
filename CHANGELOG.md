@@ -4,6 +4,61 @@ All notable changes to Ifrit Timesheet Tracker are documented here. The format f
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project follows
 [semantic versioning](https://semver.org).
 
+## [4.1.0] - 17 Dec 2026
+
+### Upgrading
+
+Back up the database and the storage volume first, as with any upgrade. This release has **one
+database migration**, applied by itself when the container starts, and **no new setting**: pull the
+new image and recreate the container.
+
+- **If you keep your own compose file, add `stop_grace_period: 30s` to the `app` service.** Ifrit
+  gives requests in flight 20 seconds to finish when it is stopped, but Docker kills a container
+  after 10 seconds unless told otherwise. With `docker run`, pass `--stop-timeout 30`.
+- **A deleted file is now deleted for good.** Deleting a project document, or replacing or removing
+  the logo or the invoice template, removes the file from the storage volume, unless the identical
+  file is still attached somewhere else. To get one back you need a backup of both the database and
+  the storage volume. Files deleted before this release are not cleaned up.
+- **If you have voided invoices, look at the log of the first start.** Ifrit links each of them to
+  the PDF it was originally issued with. If it cannot tell for certain which file that is, it
+  changes nothing and logs the invoice numbers on a line containing `could not be identified with
+  certainty`. No line means there is nothing to look at.
+- **If you call the API from your own scripts**, lists in a request now have a maximum length, such
+  as 367 entries in one timesheet save, and a longer one is refused with `422`. The web app stays
+  well below these limits.
+- **Going back to 4.0 takes one extra step.** Stop the app and undo the migration with the 4.1
+  image, before you switch the image back:
+
+  ```sh
+  docker compose stop app
+  docker compose run --rm --entrypoint alembic app downgrade 0006
+  ```
+
+### Added
+
+- A readiness check for monitoring and alerts: `/api/ready` answers `200` when Ifrit can reach its
+  database and `503` when it cannot. `/api/health` is unchanged and still does not depend on the
+  database. See [Monitoring](https://docs.ifrit.day/self-hosting/#monitoring).
+
+### Changed
+
+- A voided invoice stays linked to the PDF it was originally issued with, and the database refuses
+  to delete that file. **Download PDF** still gives the copy marked as void; the original cannot be
+  downloaded.
+- Requests to the API are limited in how many items a list can hold, so that a single oversized
+  request cannot exhaust the server's memory. Sign-in accepts a password of up to 255 characters,
+  and the first administrator is no longer created with a `SEED_ADMIN_PASSWORD` longer than that.
+- Dependency updates, including FastAPI 0.167, pypdf 7.3 and Vite 8.4.2.
+
+### Fixed
+
+- Deleted project documents, and replaced or removed logos and invoice templates, stayed on the
+  server's disk indefinitely. They are now removed.
+- Searching projects, companies or users for text containing `%`, `_` or `\` finds that text.
+  These characters were read as wildcards, so `100%` also found `1000` and `_` found everything.
+- An invoice whose subtotal, taxes or total add up to more than Ifrit can store is refused with a
+  message saying which amount is too large, instead of "Request failed with status 500".
+
 ## [4.0.1] - 11 Dec 2026
 
 ### Upgrading
