@@ -25,7 +25,7 @@
 | app/schemas/user.py                         |       63 |        4 |       24 |        4 |     91% |34, 72, 104, 107 |
 | app/services/app\_settings.py               |       52 |        1 |        8 |        1 |     97% |        54 |
 | app/services/company\_service.py            |      133 |        2 |       24 |        1 |     98% |     62-63 |
-| app/services/file\_storage\_service.py      |      316 |       18 |       56 |        5 |     93% |327, 333, 335-336, 487, 577-579, 610-\>exit, 651-657, 695-698 |
+| app/services/file\_storage\_service.py      |      316 |       14 |       56 |        7 |     94% |327, 333, 335-336, 487, 577-579, 610-\>exit, 653-654, 655-\>628, 695-698 |
 | app/services/invoice\_numbering\_service.py |       84 |        0 |       22 |        1 |     99% | 59-\>exit |
 | app/services/invoice\_service.py            |      510 |       14 |      154 |       16 |     95% |347, 482, 646, 760, 789, 822, 902, 968-\>976, 971, 1179, 1328, 1374, 1408-\>1410, 1424, 1441-1442, 1470-\>1472 |
 | app/services/project\_file\_service.py      |       57 |        0 |        8 |        1 |     98% |120-\>exit |
@@ -33,7 +33,7 @@
 | app/services/report\_export\_service.py     |      388 |        4 |       98 |        7 |     98% |84-\>87, 102-\>100, 104, 126-\>123, 128, 854, 868 |
 | app/services/time\_entry\_service.py        |      185 |        3 |       64 |        4 |     97% |501, 540-\>553, 614, 704 |
 | app/services/user\_service.py               |      104 |        1 |       20 |        1 |     98% |       118 |
-| **TOTAL**                                   | **5367** |  **144** | **1102** |   **80** | **96%** |           |
+| **TOTAL**                                   | **5367** |  **140** | **1102** |   **82** | **97%** |           |
 
 52 files skipped due to complete coverage.
 
