@@ -74,6 +74,18 @@ and publishes a container image to the GitHub Container Registry:
 !!! note
     The examples of compose files in the docker/examples subfolder use :latest tag for simplicity. In production, it is strongly advise to pin the stack to an actual version number.
 
+## Monitoring
+
+Two URLs tell you how the app is doing. Neither needs a sign-in.
+
+| URL | Answers | Use it for |
+|---|---|---|
+| `/api/health` | `200` as long as the app is running. It does not look at the database. | Deciding whether to restart the container. The image's own health check uses it. |
+| `/api/ready` | `200` when the app can reach its database, `503` when it cannot or the database takes longer than 2 seconds. | Uptime monitoring and alerts. The reason for a `503` is in the container's log. |
+
+Don't use `/api/ready` for anything that restarts the container: a restart does not bring a database
+back.
+
 ## Backups
 
 Back up both of these together:
@@ -151,8 +163,10 @@ the container is published, so read this before pulling the new image:
   `sudo chown -R <uid>:<gid> <folder>`). If you forget, the
   container stops at start-up and prints this exact command, instead of failing later on the first
   upload.
-- **Stopping.** `docker stop` now shuts the application down cleanly: requests in flight finish
-  before the container exits.
+- **Stopping.** `docker stop` now shuts the application down cleanly: requests in flight get up to
+  20 seconds to finish before the container exits. Docker kills a container after 10 seconds unless
+  told otherwise, so make sure the `app` service in your compose file has `stop_grace_period: 30s`
+  (the compose files in the repository do), or pass `--stop-timeout 30` to `docker run`.
 
 ### Upgrading from 3.x to 4.0
 
