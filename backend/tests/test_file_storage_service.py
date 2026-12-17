@@ -1,12 +1,15 @@
+import asyncio
 import hashlib
 import io
 import logging
 import stat
+import uuid
 from pathlib import Path
 
 import pytest
 from PIL import Image
-from sqlalchemy import func, select, update
+from sqlalchemy import Delete, delete, func, select, text, update
+from sqlalchemy.exc import OperationalError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.core.config import settings
@@ -298,7 +301,6 @@ async def test_same_content_uploaded_again_is_stored_once(
 ):
     data = png_bytes((16, 16))
     first = await _attach(db_session, data, "logo.png")
-    assert await storage.delete_setting_file(db_session, "org_logo")
 
     second = await _attach(db_session, data, "again.png")
 
@@ -544,3 +546,204 @@ async def test_the_generic_download_never_serves_an_invoice_file(db_session):
         )
         await db_session.refresh(user, ["roles"])
         assert not await storage.user_can_access_file(db_session, user, stored.file)
+
+
+# --- deleting unreferenced content ---------------------------------------------------------
+
+
+async def _unreferenced(db: AsyncSession, content: bytes = PDF) -> StoredFile:
+    """Committed stored content whose only attachment has been removed again."""
+    stored = await _generated(db, content)
+    await db.commit()
+    await db.execute(delete(File).where(File.id == stored.file.id))
+    await db.commit()
+    return stored.file.stored_file
+
+
+async def test_release_deletes_unreferenced_content(db_session, _storage_settings):
+    content = await _unreferenced(db_session)
+
+    await storage.release_stored_content(db_session, content.id)
+
+    assert await _count(db_session, StoredFile) == 0
+    assert _stored_files_on_disk(_storage_settings) == []
+
+
+async def test_release_keeps_referenced_content(db_session, _storage_settings):
+    await _generated(db_session)
+    kept = await _generated(db_session, name="INV-2.pdf")
+    await db_session.commit()
+
+    await storage.release_stored_content(db_session, kept.file.stored_file_id)
+
+    assert await _count(db_session, StoredFile) == 1
+    assert len(_stored_files_on_disk(_storage_settings)) == 1
+
+
+async def test_release_of_content_that_is_already_gone(db_session):
+    await storage.release_stored_content(db_session, uuid.uuid4())
+
+
+async def test_release_when_the_disk_file_is_already_missing(db_session, caplog):
+    content = await _unreferenced(db_session)
+    storage.resolve_storage_path(content.bucket_key).unlink()
+
+    with caplog.at_level(logging.ERROR, logger=storage.__name__):
+        await storage.release_stored_content(db_session, content.id)
+
+    assert await _count(db_session, StoredFile) == 0
+    assert caplog.records == []
+
+
+async def test_release_logs_a_disk_file_that_cannot_be_removed(
+    db_session, monkeypatch: pytest.MonkeyPatch, caplog
+):
+    content = await _unreferenced(db_session)
+
+    async def failing(path: Path) -> None:
+        raise PermissionError(13, "Permission denied", str(path))
+
+    monkeypatch.setattr(storage, "_discard", failing)
+    with caplog.at_level(logging.ERROR, logger=storage.__name__):
+        await storage.release_stored_content(db_session, content.id)
+
+    assert await _count(db_session, StoredFile) == 0
+    assert "PermissionError" in caplog.text
+    assert content.bucket_key not in caplog.text
+
+
+async def test_release_leaves_the_disk_file_when_the_row_cannot_be_deleted(
+    db_session, _storage_settings, monkeypatch: pytest.MonkeyPatch, caplog
+):
+    content = await _unreferenced(db_session)
+
+    class FailingSession(AsyncSession):
+        async def execute(self, statement, *args, **kwargs):
+            if isinstance(statement, Delete):
+                raise OperationalError("DELETE", {}, Exception("database down"))
+            return await super().execute(statement, *args, **kwargs)
+
+    monkeypatch.setattr(storage, "AsyncSession", FailingSession)
+    with caplog.at_level(logging.ERROR, logger=storage.__name__):
+        await storage.release_stored_content(db_session, content.id)
+
+    assert await _count(db_session, StoredFile) == 1
+    assert storage.resolve_storage_path(content.bucket_key).read_bytes() == PDF
+    assert "OperationalError" in caplog.text
+
+
+async def test_release_never_unlinks_a_path_outside_the_root(
+    db_session, _storage_settings, caplog
+):
+    content = await _unreferenced(db_session)
+    outside = _storage_settings.parent / "outside.txt"
+    outside.write_text("not ours")
+    await db_session.execute(
+        update(StoredFile)
+        .where(StoredFile.id == content.id)
+        .values(bucket_key="../outside.txt")
+    )
+    await db_session.commit()
+
+    with caplog.at_level(logging.ERROR, logger=storage.__name__):
+        await storage.release_stored_content(db_session, content.id)
+
+    assert outside.read_text() == "not ours"
+    assert "StoragePathError" in caplog.text
+
+
+async def _wait_until_blocked_on_a_lock(
+    db: AsyncSession, task: asyncio.Task[object]
+) -> None:
+    """Returns once some connection to the test database is waiting for a lock, which is
+    what fixes the order of the two sides of a race without guessing at timings."""
+    factory = async_sessionmaker(db.bind)
+    async with asyncio.timeout(10):
+        while True:
+            assert not task.done(), "finished without waiting for the lock"
+            # A new transaction each time: the statistics view is frozen within one.
+            async with factory() as observer:
+                waiting = (
+                    await observer.execute(
+                        text(
+                            "SELECT count(*) FROM pg_stat_activity"
+                            " WHERE datname = current_database()"
+                            " AND wait_event_type = 'Lock'"
+                        )
+                    )
+                ).scalar_one()
+            if waiting:
+                return
+            await asyncio.sleep(0.01)
+
+
+async def test_an_upload_that_locks_the_content_first_keeps_it(
+    db_session, _storage_settings
+):
+    content = await _unreferenced(db_session)
+    factory = async_sessionmaker(db_session.bind, expire_on_commit=False)
+
+    async with factory() as uploader:
+        stored = await _generated(uploader, name="again.pdf")
+        assert stored.written is None and stored.file.stored_file_id == content.id
+
+        release = asyncio.create_task(
+            storage.release_stored_content(db_session, content.id)
+        )
+        await _wait_until_blocked_on_a_lock(db_session, release)
+        await uploader.commit()
+        await release
+
+    assert await _count(db_session, StoredFile) == 1
+    assert storage.resolve_storage_path(content.bucket_key).read_bytes() == PDF
+
+
+async def test_an_upload_that_loses_to_a_deletion_stores_the_content_again(
+    db_session, _storage_settings
+):
+    content = await _unreferenced(db_session)
+    await _admin(db_session)
+    factory = async_sessionmaker(db_session.bind, expire_on_commit=False)
+
+    async with factory() as deleter, factory() as uploader:
+        # The first half of a release, held open just before its commit.
+        await deleter.execute(
+            select(StoredFile.id).where(StoredFile.id == content.id).with_for_update()
+        )
+        upload = asyncio.create_task(_generated(uploader, name="again.pdf"))
+        await _wait_until_blocked_on_a_lock(db_session, upload)
+        await deleter.execute(delete(StoredFile).where(StoredFile.id == content.id))
+        await deleter.commit()
+
+        stored = await upload
+        await uploader.commit()
+
+    assert stored.written is not None
+    assert stored.file.stored_file_id != content.id
+    assert stored.written.read_bytes() == PDF
+    assert await _count(db_session, StoredFile) == 1
+
+
+async def test_the_last_two_attachments_removed_at_once_leave_nothing(
+    db_session, _storage_settings
+):
+    first = await _generated(db_session)
+    second = await _generated(db_session, name="INV-2.pdf")
+    await db_session.commit()
+    factory = async_sessionmaker(db_session.bind, expire_on_commit=False)
+    both_deleted = asyncio.Barrier(2)
+
+    async def remove(file_id: uuid.UUID) -> None:
+        async with factory() as session:
+            await session.execute(delete(File).where(File.id == file_id))
+            # Neither commits until both have deleted their row, so each removal
+            # really does overlap the other.
+            await both_deleted.wait()
+            await session.commit()
+            await storage.release_stored_content(session, first.file.stored_file_id)
+
+    async with asyncio.timeout(10):
+        await asyncio.gather(remove(first.file.id), remove(second.file.id))
+
+    assert await _count(db_session, StoredFile) == 0
+    assert _stored_files_on_disk(_storage_settings) == []

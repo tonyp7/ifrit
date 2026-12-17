@@ -13,6 +13,8 @@ but everything recorded against it is kept. Deactivation cannot be undone from t
 
 Upload a JPEG, PNG or WebP image with **Browse**. Only one logo exists: uploading a new one replaces
 the current one, and a failed upload leaves the current one unchanged. The logo can also be removed.
+A replaced or removed logo is deleted from the server, unless the identical file is also attached
+to a project.
 
 ### Information banner
 

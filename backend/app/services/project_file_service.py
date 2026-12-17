@@ -108,10 +108,17 @@ async def upload_file(
 
 async def delete_file(db: AsyncSession, project: Project, link: ProjectFile) -> None:
     """Removes the attachment for good. Deleting the `files` row cascades to the link and
-    its tags; the stored content stays, since other attachments may share it."""
+    its tags. The stored content goes too, unless another attachment shares it."""
     _ensure_editable(project)
-    await db.execute(delete(File).where(File.id == link.file_id))
+    stored_file_id = (
+        await db.execute(
+            delete(File).where(File.id == link.file_id).returning(File.stored_file_id)
+        )
+    ).scalar_one_or_none()
     await db.commit()
+    # None when a simultaneous request deleted the same file first: it does the cleanup.
+    if stored_file_id is not None:
+        await file_storage_service.release_stored_content(db, stored_file_id)
 
 
 async def list_tags(db: AsyncSession) -> list[FileTag]:

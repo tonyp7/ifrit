@@ -25,6 +25,9 @@ issued keep the PDF they were issued with: they are never made again.
 **Reset to default** discards your template and brings back the default one. It asks first, and is
 disabled while the default is already in use. There is no separate remove button.
 
+When you replace your template or reset to the default, the old file is deleted from the server,
+unless the identical file is also attached to a project. Download it first if you want to keep it.
+
 ## Placeholders
 
 Type a placeholder as plain text in the document: two braces, a lowercase name, two braces, as in

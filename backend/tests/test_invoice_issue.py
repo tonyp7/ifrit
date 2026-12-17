@@ -822,3 +822,41 @@ async def test_a_failed_commit_removes_the_stamped_file(
     monkeypatch.setattr(db_session, "commit", real_commit)
 
     assert sorted(p for p in _storage_settings.rglob("*") if p.is_file()) == before
+
+
+async def test_deleting_unrelated_attachments_keeps_a_voided_invoices_original_pdf(
+    db_session,
+) -> None:
+    # After a void no invoice points at the issued PDF any more, but its attachment
+    # record does, and that alone must keep its content from being deleted.
+    user, issued = await _issued_with_pdf(db_session)
+    original_id = issued.pdf_file_id
+    assert original_id is not None
+    original = await file_storage_service.get_file(db_session, original_id)
+    assert original is not None
+    original_bytes = _stored_bytes(original)
+    voided = await invoice_service.void(db_session, issued.id, None, user.id)
+    assert voided is not None and voided.pdf_file_id != original_id
+
+    unrelated = await file_storage_service.store_generated_file(
+        db_session,
+        content=b"%PDF-1.7 unrelated",
+        display_name="other.pdf",
+        kind="invoice",
+        uploaded_by=user.id,
+    )
+    await db_session.commit()
+    await db_session.execute(delete(File).where(File.id == unrelated.file.id))
+    await db_session.commit()
+    await file_storage_service.release_stored_content(
+        db_session, unrelated.file.stored_file_id
+    )
+    assert unrelated.written is not None and not unrelated.written.exists()
+
+    # Even asked about it directly, the release leaves it alone.
+    await file_storage_service.release_stored_content(
+        db_session, original.stored_file_id
+    )
+
+    kept = await file_storage_service.get_file(db_session, original_id)
+    assert kept is not None and _stored_bytes(kept) == original_bytes

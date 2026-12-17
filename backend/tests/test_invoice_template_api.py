@@ -1,17 +1,19 @@
 import io
 import json
 import shutil
+from pathlib import Path
 from typing import Any
 
 import pytest
 from pypdf import PdfReader
 from sqlalchemy import func, select
 
-from app.models.file import File
+from app.models.file import File, StoredFile
 from app.pdf.render import bundled_template
 from app.pdf.validate import Finding
 from app.services import invoice_service
 from app.services.invoice_template_service import resolve_template
+from tests.factories import ensure_role
 from tests.invoice_helpers import login, make_project
 from tests.pdf_helpers import fake_invoice_pdf
 from tests.test_pdf_validate import _replace, _rewrite
@@ -331,6 +333,97 @@ async def test_reset_discards_the_upload_and_is_idempotent(client, db_session) -
     assert await _file_count(db_session) == 0
 
 
+# --- the previous upload's content --------------------------------------------------------------
+
+
+def _on_disk(root: Path) -> dict[Path, bytes]:
+    return {
+        p: p.read_bytes()
+        for p in root.rglob("*")
+        if p.is_file() and ".tmp" not in p.parts
+    }
+
+
+async def _stored_count(db_session) -> int:
+    return (
+        await db_session.execute(select(func.count()).select_from(StoredFile))
+    ).scalar_one()
+
+
+async def test_replacing_deletes_the_previous_templates_content(
+    client, db_session, _storage_settings
+) -> None:
+    await _admin(client, db_session)
+    await _put(client, _custom("First"))
+    second = _custom("Second")
+
+    assert (await _put(client, second)).status_code == 200
+
+    assert list(_on_disk(_storage_settings).values()) == [second]
+    assert await _stored_count(db_session) == 1
+
+
+async def test_reset_deletes_the_templates_content(
+    client, db_session, _storage_settings
+) -> None:
+    await _admin(client, db_session)
+    await _put(client, _custom())
+
+    assert (await client.delete(URL)).status_code == 204
+
+    assert _on_disk(_storage_settings) == {}
+    assert await _stored_count(db_session) == 0
+
+
+async def test_reset_with_nothing_uploaded_deletes_no_content(
+    client, db_session, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    async def forbidden(*args: object) -> None:
+        raise AssertionError("there is nothing to release")
+
+    monkeypatch.setattr(
+        "app.services.file_storage_service.release_stored_content", forbidden
+    )
+    await _admin(client, db_session)
+
+    assert (await client.delete(URL)).status_code == 204
+
+
+async def test_a_failed_replacement_keeps_the_templates_content(
+    client, db_session, _storage_settings
+) -> None:
+    await _admin(client, db_session)
+    await _put(client, _custom())
+    before = _on_disk(_storage_settings)
+
+    assert (await _put(client, b"not a zip")).status_code == 422
+
+    assert _on_disk(_storage_settings) == before
+    assert await _stored_count(db_session) == 1
+
+
+async def test_template_content_shared_with_a_project_document_is_kept(
+    client, db_session
+) -> None:
+    user = await _admin(client, db_session)
+    await db_session.refresh(user, attribute_names=["roles"])
+    user.roles.append(await ensure_role(db_session, "manager"))
+    await db_session.commit()
+    project = await make_project(db_session)
+    data = _custom()
+    assert (await _put(client, data)).status_code == 200
+    document = await client.post(
+        f"/api/projects/{project.id}/files", **_upload(data, "copy.odt")
+    )
+    assert document.status_code == 201
+    assert await _stored_count(db_session) == 1
+
+    assert (await client.delete(URL)).status_code == 204
+
+    download = await client.get(f"/api/files/{document.json()['file_id']}/content")
+    assert download.status_code == 200 and download.content == data
+
+
 # --- which template is used ---------------------------------------------------------------------
 
 
@@ -404,6 +497,15 @@ async def test_issuing_uses_the_uploaded_template_and_leaves_earlier_invoices_al
     assert seen == [bundled_template(), custom]
     assert (await client.get(f"/api/invoices/{first['id']}/pdf")).content == first_pdf
     assert second["has_pdf"] is True
+
+    # Replacing deletes the upload the second invoice was made from, which must not
+    # reach the invoice's own PDF.
+    second_pdf = (await client.get(f"/api/invoices/{second['id']}/pdf")).content
+    await _sign_in(client, "administrator")
+    assert (await _put(client, _custom("Pay even faster"))).status_code == 200
+    await _sign_in(client, "billing")
+    download = await client.get(f"/api/invoices/{second['id']}/pdf")
+    assert download.status_code == 200 and download.content == second_pdf
 
 
 # --- with the real engine -----------------------------------------------------------------------

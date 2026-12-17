@@ -128,6 +128,9 @@ Only users with the manager role can list, upload, tag, download and delete them
   master service agreement, non-disclosure agreement, invoice, addendum.
 - **Download** a document by clicking its row. The trash and tag buttons do their own thing and do
   not download.
+- **Delete** a document with its trash button. The file is removed from the server and cannot be
+  recovered from the application. If the identical file is also attached somewhere else, for
+  example to another project, it stays available there.
 - A closed project's documents stay downloadable but cannot be changed: its trash and tag buttons
   are disabled, and clicking anywhere on the row, including them, downloads the file.
 
