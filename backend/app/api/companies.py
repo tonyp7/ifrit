@@ -200,6 +200,10 @@ async def delete_identifier(
     await company_service.delete_identifier(db, identifier)
 
 
+def _primary_address_exists_detail(address_type: str) -> str:
+    return f"A primary {address_type} address already exists for this company"
+
+
 @router.post(
     "/{company_id}/addresses",
     response_model=AddressOut,
@@ -217,10 +221,18 @@ async def add_address(
         if conflict is not None:
             raise HTTPException(
                 status_code=status.HTTP_409_CONFLICT,
-                detail=f"A primary {payload.address_type} address already exists for this "
-                "company",
+                detail=_primary_address_exists_detail(payload.address_type),
             )
-    address = await company_service.add_address(db, company, payload)
+    try:
+        address = await company_service.add_address(db, company, payload)
+    except IntegrityError as err:
+        # Only reachable when a concurrent request wins the race past the check above, and
+        # the one constraint such a race can trip is the primary address of a type.
+        await db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=_primary_address_exists_detail(payload.address_type),
+        ) from err
     return company_service.to_address_out(address)
 
 
@@ -248,10 +260,17 @@ async def update_address(
         if conflict is not None:
             raise HTTPException(
                 status_code=status.HTTP_409_CONFLICT,
-                detail=f"A primary {payload.address_type} address already exists for this "
-                "company",
+                detail=_primary_address_exists_detail(payload.address_type),
             )
-    address = await company_service.update_address(db, address, payload)
+    try:
+        address = await company_service.update_address(db, address, payload)
+    except IntegrityError as err:
+        # Same race as on add: the primary-per-type index refuses the request that lost it.
+        await db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=_primary_address_exists_detail(payload.address_type),
+        ) from err
     return company_service.to_address_out(address)
 
 

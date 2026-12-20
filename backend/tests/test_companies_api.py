@@ -597,6 +597,67 @@ async def test_updating_own_primary_address_does_not_conflict_with_itself(
     assert updated.json()["line1"] == "Rue de la Loi 1 bis"
 
 
+async def test_an_address_primary_race_on_add_is_reported_as_a_primary_conflict(
+    client, db_session, monkeypatch
+) -> None:
+    # Two concurrent requests can both pass the up-front check; the database's one primary
+    # per type index then refuses the second, and the message must say so.
+    await _login_admin(client, db_session)
+    company = await create_company(db_session)
+
+    async def lose_the_race(*_args: object, **_kwargs: object) -> None:
+        raise IntegrityError("INSERT", {}, Exception("uq_addresses_primary_per_type"))
+
+    monkeypatch.setattr("app.services.company_service.add_address", lose_the_race)
+
+    response = await client.post(
+        f"/api/companies/{company.id}/addresses",
+        json={
+            "address_type": "registered",
+            "line1": "Rue de la Loi 1",
+            "city": "Brussels",
+            "country_code": "BE",
+            "is_primary": True,
+        },
+    )
+
+    assert response.status_code == 409
+    assert response.json()["detail"] == (
+        "A primary registered address already exists for this company"
+    )
+
+
+async def test_an_address_primary_race_on_update_is_reported_as_a_primary_conflict(
+    client, db_session, monkeypatch
+) -> None:
+    await _login_admin(client, db_session)
+    company = await create_company(db_session)
+    payload = {
+        "address_type": "registered",
+        "line1": "Rue de la Loi 1",
+        "city": "Brussels",
+        "country_code": "BE",
+        "is_primary": False,
+    }
+    created = await client.post(f"/api/companies/{company.id}/addresses", json=payload)
+    address_id = created.json()["id"]
+
+    async def lose_the_race(*_args: object, **_kwargs: object) -> None:
+        raise IntegrityError("UPDATE", {}, Exception("uq_addresses_primary_per_type"))
+
+    monkeypatch.setattr("app.services.company_service.update_address", lose_the_race)
+
+    response = await client.patch(
+        f"/api/companies/{company.id}/addresses/{address_id}",
+        json={**payload, "is_primary": True},
+    )
+
+    assert response.status_code == 409
+    assert response.json()["detail"] == (
+        "A primary registered address already exists for this company"
+    )
+
+
 async def test_updating_address_to_primary_conflicts_with_existing_primary(
     client, db_session
 ) -> None:
