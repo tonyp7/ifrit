@@ -55,13 +55,20 @@ export function UserFormPage() {
 
   const [user, setUser] = useState<User | null>(null);
   const [originalIsSso, setOriginalIsSso] = useState(false);
-  const [loadError, setLoadError] = useState<string | null>(null);
+  // What the server said when the user could not be loaded, or null to use the generic
+  // message. Kept as data rather than a translated string so the load effect below does not
+  // depend on `t`: a language switch must not reload the user and discard unsaved edits.
+  const [loadError, setLoadError] = useState<{ detail: string | null } | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
 
   const duplicateFrom = (location.state as DuplicateFromState | null)?.duplicateFrom;
-  const initialValues = duplicateFrom
-    ? { ...BLANK_VALUES, roles: duplicateFrom.roles, is_sso: duplicateFrom.is_sso }
-    : BLANK_VALUES;
+  const initialValues = useMemo(
+    () =>
+      duplicateFrom
+        ? { ...BLANK_VALUES, roles: duplicateFrom.roles, is_sso: duplicateFrom.is_sso }
+        : BLANK_VALUES,
+    [duplicateFrom],
+  );
 
   const isEditingSelf = !isNew && routeUserId === currentUser?.id;
 
@@ -144,27 +151,33 @@ export function UserFormPage() {
   }
 
   useEffect(() => {
-    if (routeUserId) {
-      getUser(routeUserId)
-        .then((detail) => {
-          setUser(detail);
-          setOriginalIsSso(detail.is_sso);
-          reset({
-            full_name: detail.full_name,
-            name_id: detail.name_id,
-            is_sso: detail.is_sso,
-            roles: detail.roles,
-            password: "",
-          });
-        })
-        .catch((err: unknown) => {
-          setLoadError(err instanceof ApiError ? err.message : t("Failed to load user."));
-        });
-    } else {
+    if (!routeUserId) {
       reset(initialValues);
+      return;
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [routeUserId]);
+    // Pointed at another user before this answer arrived: it is out of date.
+    let cancelled = false;
+    getUser(routeUserId)
+      .then((detail) => {
+        if (cancelled) return;
+        setUser(detail);
+        setOriginalIsSso(detail.is_sso);
+        reset({
+          full_name: detail.full_name,
+          name_id: detail.name_id,
+          is_sso: detail.is_sso,
+          roles: detail.roles,
+          password: "",
+        });
+      })
+      .catch((err: unknown) => {
+        if (cancelled) return;
+        setLoadError({ detail: err instanceof ApiError ? err.message : null });
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [routeUserId, reset, initialValues]);
 
   function toggleRole(role: Role, checked: boolean) {
     const current = new Set(watchedRoles);
@@ -201,7 +214,11 @@ export function UserFormPage() {
   }
 
   if (routeUserId && loadError) {
-    return <p className="text-destructive p-4 text-sm">{loadError}</p>;
+    return (
+      <p className="text-destructive p-4 text-sm">
+        {loadError.detail ?? t("Failed to load user.")}
+      </p>
+    );
   }
 
   return (

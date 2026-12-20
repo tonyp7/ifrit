@@ -1,5 +1,5 @@
 import { NotebookTabs, NotebookText, UsersRound } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useEffectEvent, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 
@@ -71,6 +71,12 @@ export function ReportingPage() {
 
   const days = useMemo(() => getPeriodDays(periodType, periodDate), [periodType, periodDate]);
 
+  // The selection as it stands when a response arrives, read without making the options effect
+  // depend on it: the options are refetched for a scope change, never for a pick.
+  const pruneToOptions = useEffectEvent((options: TimesheetReportFilters) =>
+    pruneSelection({ projectIds, serviceLineIds, consultantIds }, options),
+  );
+
   // Static, not period-scoped: fetched on mount and again for each switch toggle,
   // never on period or filter changes: each dropdown always lists the full set for
   // the chosen scope and is never narrowed by the other filters.
@@ -81,7 +87,7 @@ export function ReportingPage() {
     getReportFilters(requestedMineOnly)
       .then((options) => {
         if (stale) return;
-        const pruned = pruneSelection({ projectIds, serviceLineIds, consultantIds }, options);
+        const pruned = pruneToOptions(options);
         setFilterOptions(options);
         setProjectIds(pruned.projectIds);
         setServiceLineIds(pruned.serviceLineIds);
@@ -95,8 +101,6 @@ export function ReportingPage() {
     return () => {
       stale = true;
     };
-    // Only a scope change refetches: the selection is read for pruning, not watched.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [requestedMineOnly, t]);
 
   useEffect(() => {
@@ -115,17 +119,7 @@ export function ReportingPage() {
       .catch((err: unknown) => {
         toast.error(err instanceof ApiError ? err.message : t("Failed to load timesheets."));
       });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [
-    periodType,
-    periodDate,
-    projectIds,
-    serviceLineIds,
-    consultantIds,
-    statuses,
-    mineOnly,
-    t,
-  ]);
+  }, [days, projectIds, serviceLineIds, consultantIds, statuses, mineOnly, t]);
 
   const {
     entries,

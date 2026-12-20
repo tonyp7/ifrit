@@ -59,10 +59,7 @@ export function TimesheetPage() {
       .catch((err: unknown) => {
         toast.error(err instanceof ApiError ? err.message : t("Failed to load time entries."));
       });
-    // `days` is derived from periodType/periodDate every render, but its identity
-    // changes each time too: depend on the primitives that actually drive it.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [periodType, periodDate, t]);
+  }, [days, t]);
 
   useEffect(() => {
     const selectedDate = parseDayKey(selectedKey);

@@ -138,7 +138,6 @@ export function PayeeAccountFormDialog({
   const {
     register,
     handleSubmit,
-    reset,
     control,
     setValue,
     formState: { errors, isSubmitting },
@@ -147,19 +146,9 @@ export function PayeeAccountFormDialog({
     defaultValues: { ...BLANK_PAYEE_ACCOUNT_VALUES, ...initialValues },
   });
 
-  // Each time the dialog opens it starts from a clean slate. The error message is state of this
-  // component, so it is cleared while rendering, by comparing with the previous `open`; the form
-  // library's own state is reset in an effect.
-  const [wasOpen, setWasOpen] = useState(open);
-  if (open !== wasOpen) {
-    setWasOpen(open);
-    if (open) setFormError(null);
-  }
-
-  useEffect(() => {
-    if (open) reset({ ...BLANK_PAYEE_ACCOUNT_VALUES, ...initialValues });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open]);
+  // The parent mounts this dialog afresh each time it is used, with `open` already true, so the
+  // form and the state above start from the props and nothing needs resetting on open. A parent
+  // that kept one mounted across uses would have to give it a `key` instead.
 
   useEffect(() => {
     if (!open) return;

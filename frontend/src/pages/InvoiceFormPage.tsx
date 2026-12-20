@@ -1,6 +1,6 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { ArrowLeft } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useEffectEvent, useMemo, useState } from "react";
 import { useForm, useWatch } from "react-hook-form";
 import { useTranslation } from "react-i18next";
 import { Link, useLocation, useNavigate, useParams } from "react-router";
@@ -251,12 +251,14 @@ export function InvoiceFormPage() {
   // Issue on a new invoice saves it first, which moves to its own address; the
   // confirmation opens once there.
   const openIssueAfterSave = (location.state as { issue?: boolean } | null)?.issue === true;
+  // Opening the dialog reads and sets a good deal of this page's state; the effect below only
+  // needs to fire it, once, when the hand-off arrives.
+  const openIssueFor = useEffectEvent((id: string) => void openIssueDialog(id));
   useEffect(() => {
     if (!openIssueAfterSave || !invoiceId) return;
     navigate(location.pathname, { replace: true, state: null });
-    void openIssueDialog(invoiceId);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [openIssueAfterSave, invoiceId]);
+    openIssueFor(invoiceId);
+  }, [openIssueAfterSave, invoiceId, navigate, location.pathname]);
 
   async function applyProject(id: string) {
     setFormError(null);

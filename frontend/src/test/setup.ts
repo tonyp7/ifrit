@@ -79,3 +79,18 @@ afterEach(async () => {
   const keys = missing.splice(0);
   expect(keys, "translation keys missing from public/locales").toEqual([]);
 });
+
+// jsdom (used by the test files that opt into it) implements none of the layout observers and
+// pointer APIs that Radix's checkbox, select and dialog call on mount. Layout never happens in
+// jsdom, so inert stand-ins are enough. Nothing here applies to the default node environment.
+if (typeof window !== "undefined") {
+  window.ResizeObserver ??= class {
+    observe() {}
+    unobserve() {}
+    disconnect() {}
+  };
+  Element.prototype.hasPointerCapture ??= () => false;
+  Element.prototype.setPointerCapture ??= () => {};
+  Element.prototype.releasePointerCapture ??= () => {};
+  Element.prototype.scrollIntoView ??= () => {};
+}
