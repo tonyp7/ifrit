@@ -30,6 +30,9 @@ router = APIRouter(prefix="/auth", tags=["auth"])
 
 ACCESS_COOKIE = "access_token"
 REFRESH_COOKIE = "refresh_token"
+# Only the refresh and logout endpoints read the refresh token, so the browser is told to send
+# it to nothing else. Clearing it needs the same path it was set with, hence one constant.
+REFRESH_COOKIE_PATH = "/api/auth"
 
 
 def _set_auth_cookies(response: Response, user: User) -> None:
@@ -53,7 +56,7 @@ def _set_auth_cookies(response: Response, user: User) -> None:
         secure=settings.cookie_secure,
         samesite="lax",
         max_age=settings.refresh_token_expire_minutes * 60,
-        path="/",
+        path=REFRESH_COOKIE_PATH,
     )
 
 
@@ -126,7 +129,7 @@ async def logout(
         except InvalidTokenError, ValueError, KeyError:
             pass
     response.delete_cookie(ACCESS_COOKIE, path="/")
-    response.delete_cookie(REFRESH_COOKIE, path="/")
+    response.delete_cookie(REFRESH_COOKIE, path=REFRESH_COOKIE_PATH)
 
 
 @router.get("/me", response_model=UserOut)
