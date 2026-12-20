@@ -1,5 +1,5 @@
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { useForm, useWatch } from "react-hook-form";
 import { useTranslation } from "react-i18next";
 import { z } from "zod";
@@ -75,7 +75,6 @@ export function ProjectReferenceFormDialog({
   const {
     register,
     handleSubmit,
-    reset,
     control,
     setValue,
     getValues,
@@ -85,19 +84,9 @@ export function ProjectReferenceFormDialog({
     defaultValues: initialValues ?? BLANK_REFERENCE_FORM,
   });
 
-  // Each time the dialog opens it starts from a clean slate: the error message is state of
-  // this component, cleared while rendering by comparing with the previous `open`; the form
-  // library's own state is reset in an effect.
-  const [wasOpen, setWasOpen] = useState(open);
-  if (open !== wasOpen) {
-    setWasOpen(open);
-    if (open) setFormError(null);
-  }
-
-  useEffect(() => {
-    if (open) reset(initialValues ?? BLANK_REFERENCE_FORM);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open]);
+  // The parent mounts this dialog afresh each time it is used, with `open` already true, so the
+  // form and the state above start from the props and nothing needs resetting on open. A parent
+  // that kept one mounted across uses would have to give it a `key` instead.
 
   const kind = useWatch({ control, name: "kind" });
 

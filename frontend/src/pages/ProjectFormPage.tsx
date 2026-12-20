@@ -77,7 +77,12 @@ export function ProjectFormPage() {
   const [vendors, setVendors] = useState<CompanyListItem[]>([]);
   const [clients, setClients] = useState<CompanyListItem[]>([]);
   const [currencies, setCurrencies] = useState<Currency[]>([]);
-  const [loadError, setLoadError] = useState<string | null>(null);
+  // What the server said when the record could not be loaded, or null to use the generic
+  // message. Kept as data rather than a translated string so the load effect below does not
+  // depend on `t`: a language switch must not reload the record and discard unsaved edits.
+  const [loadError, setLoadError] = useState<{ detail: string | null } | null>(null);
+  // Bumped to read the project again after one of its rows is saved or deleted.
+  const [reloadToken, setReloadToken] = useState(0);
   const [formError, setFormError] = useState<string | null>(null);
   // Full manager objects, kept alongside the form's own project_manager_ids field:
   // the field is the source of truth for submission, this is only so the picker's
@@ -135,29 +140,6 @@ export function ProjectFormPage() {
       .catch(() => setCurrencies([]));
   }, []);
 
-  const refreshProject = () => {
-    if (!routeProjectId) return;
-    getProject(routeProjectId)
-      .then((detail) => {
-        setProject(detail);
-        setSelectedManagers(detail.project_managers);
-        reset({
-          name: detail.name,
-          // Null on a duplicate whose company was soft-deleted: start empty so the
-          // "required" validation forces picking a valid one.
-          vendor_company_id: detail.vendor_company_id ?? "",
-          client_company_id: detail.client_company_id ?? "",
-          invoicing_currency: detail.invoicing_currency,
-          project_type: detail.project_type,
-          status: detail.status,
-          project_manager_ids: detail.project_managers.map((m) => m.id),
-        });
-      })
-      .catch((err: unknown) => {
-        setLoadError(err instanceof ApiError ? err.message : t("Failed to load project."));
-      });
-  };
-
   // Pointed at a new project after showing an existing one: forget what was loaded. Done while
   // rendering, by comparing with the previous route id, rather than in an effect, so the stale
   // project is never painted. The form library's own state is reset in the effect below. (The
@@ -173,13 +155,39 @@ export function ProjectFormPage() {
   }
 
   useEffect(() => {
-    if (routeProjectId) {
-      refreshProject();
-    } else {
+    if (!routeProjectId) {
       reset(BLANK_VALUES);
+      return;
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [routeProjectId]);
+    // Pointed at another project, or reloaded, before this answer arrived: it is out of date.
+    let cancelled = false;
+    getProject(routeProjectId)
+      .then((detail) => {
+        if (cancelled) return;
+        setProject(detail);
+        setSelectedManagers(detail.project_managers);
+        reset({
+          name: detail.name,
+          // Null on a duplicate whose company was soft-deleted: start empty so the
+          // "required" validation forces picking a valid one.
+          vendor_company_id: detail.vendor_company_id ?? "",
+          client_company_id: detail.client_company_id ?? "",
+          invoicing_currency: detail.invoicing_currency,
+          project_type: detail.project_type,
+          status: detail.status,
+          project_manager_ids: detail.project_managers.map((m) => m.id),
+        });
+      })
+      .catch((err: unknown) => {
+        if (cancelled) return;
+        setLoadError({ detail: err instanceof ApiError ? err.message : null });
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [routeProjectId, reloadToken, reset]);
+
+  const refreshProject = () => setReloadToken((token) => token + 1);
 
   async function saveNewProject(values: FormValues): Promise<ProjectDetail> {
     const created = await createProject(values);
@@ -314,7 +322,11 @@ export function ProjectFormPage() {
   }
 
   if (routeProjectId && loadError) {
-    return <p className="text-destructive p-4 text-sm">{loadError}</p>;
+    return (
+      <p className="text-destructive p-4 text-sm">
+        {loadError.detail ?? t("Failed to load project.")}
+      </p>
+    );
   }
 
   const vendorInactive = !isReadOnly && isInactiveLink("vendor", vendorId);

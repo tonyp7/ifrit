@@ -147,7 +147,6 @@ export function ServiceLineFormDialog({
   const {
     register,
     handleSubmit,
-    reset,
     control,
     setValue,
     formState: { errors, isSubmitting },
@@ -156,24 +155,9 @@ export function ServiceLineFormDialog({
     defaultValues: { ...BLANK_VALUES, ...formatInitialValues(initialValues) },
   });
 
-  // Each time the dialog opens it starts from a clean slate. The error message, the consultant selection and the consultant search is state of this
-  // component, so it is cleared while rendering, by comparing with the previous `open`; the form
-  // library's own state is reset in an effect.
-  const [wasOpen, setWasOpen] = useState(open);
-  if (open !== wasOpen) {
-    setWasOpen(open);
-    if (open) {
-      setFormError(null);
-      setSelectedConsultants(initialConsultants ?? []);
-      setConsultantSearch("");
-      setConsultantResults([]);
-    }
-  }
-
-  useEffect(() => {
-    if (open) reset({ ...BLANK_VALUES, ...formatInitialValues(initialValues) });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open]);
+  // The parent mounts this dialog afresh each time it is used, with `open` already true, so the
+  // form and the state above start from the props and nothing needs resetting on open. A parent
+  // that kept one mounted across uses would have to give it a `key` instead.
 
   // Server-side search: only fetches while the picker is open. Instant on open
   // (empty query), debounced while typing.

@@ -36,7 +36,12 @@ export function CompanyFormPage() {
   const { t } = useTranslation(["company", "common"]);
 
   const [company, setCompany] = useState<CompanyDetail | null>(null);
-  const [loadError, setLoadError] = useState<string | null>(null);
+  // What the server said when the record could not be loaded, or null to use the generic
+  // message. Kept as data rather than a translated string so the load effect below does not
+  // depend on `t`: a language switch must not reload the record and discard unsaved edits.
+  const [loadError, setLoadError] = useState<{ detail: string | null } | null>(null);
+  // Bumped to read the company again after one of its rows is saved or deleted.
+  const [reloadToken, setReloadToken] = useState(0);
   const [formError, setFormError] = useState<string | null>(null);
 
   // Built inside the component (not at module scope) so the validation messages can
@@ -68,24 +73,6 @@ export function CompanyFormPage() {
   const watchedIsVendor = useWatch({ control, name: "is_vendor" });
   const watchedCountry = useWatch({ control, name: "country_of_registration" });
 
-  const refreshCompany = () => {
-    if (!routeCompanyId) return;
-    getCompany(routeCompanyId)
-      .then((detail) => {
-        setCompany(detail);
-        reset({
-          is_vendor: detail.is_vendor,
-          legal_name: detail.legal_name,
-          trading_name: detail.trading_name ?? "",
-          legal_form: detail.legal_form ?? "",
-          country_of_registration: detail.country_of_registration,
-        });
-      })
-      .catch((err: unknown) => {
-        setLoadError(err instanceof ApiError ? err.message : t("Failed to load company."));
-      });
-  };
-
   // Pointed at a new company after showing an existing one: forget what was loaded. Done while
   // rendering, by comparing with the previous route id, rather than in an effect, so the stale
   // company is never painted. The form library's own state is reset in the effect below.
@@ -96,13 +83,34 @@ export function CompanyFormPage() {
   }
 
   useEffect(() => {
-    if (routeCompanyId) {
-      refreshCompany();
-    } else {
+    if (!routeCompanyId) {
       reset(BLANK_VALUES);
+      return;
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [routeCompanyId]);
+    // Pointed at another company, or reloaded, before this answer arrived: it is out of date.
+    let cancelled = false;
+    getCompany(routeCompanyId)
+      .then((detail) => {
+        if (cancelled) return;
+        setCompany(detail);
+        reset({
+          is_vendor: detail.is_vendor,
+          legal_name: detail.legal_name,
+          trading_name: detail.trading_name ?? "",
+          legal_form: detail.legal_form ?? "",
+          country_of_registration: detail.country_of_registration,
+        });
+      })
+      .catch((err: unknown) => {
+        if (cancelled) return;
+        setLoadError({ detail: err instanceof ApiError ? err.message : null });
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [routeCompanyId, reloadToken, reset]);
+
+  const refreshCompany = () => setReloadToken((token) => token + 1);
 
   function buildPayload(values: FormValues) {
     return {
@@ -160,7 +168,11 @@ export function CompanyFormPage() {
   }
 
   if (routeCompanyId && loadError) {
-    return <p className="text-destructive p-4 text-sm">{loadError}</p>;
+    return (
+      <p className="text-destructive p-4 text-sm">
+        {loadError.detail ?? t("Failed to load company.")}
+      </p>
+    );
   }
 
   return (
