@@ -170,6 +170,66 @@ async def test_refresh_keeps_session_valid(client, db_session) -> None:
     assert (await client.get("/api/auth/me")).status_code == 200
 
 
+def _cookie_paths(response) -> dict[str, str]:
+    """The Path attribute of each cookie a response sets or clears, by cookie name."""
+    paths: dict[str, str] = {}
+    for header in response.headers.get_list("set-cookie"):
+        name = header.split("=", 1)[0]
+        attributes = [part.strip() for part in header.split(";")[1:]]
+        paths[name] = next(
+            part.removeprefix("Path=")
+            for part in attributes
+            if part.startswith("Path=")
+        )
+    return paths
+
+
+async def test_refresh_cookie_is_only_sent_to_the_auth_endpoints(
+    client, db_session
+) -> None:
+    # The refresh token is the longest-lived credential and only the auth endpoints read it,
+    # so the browser must not attach it to every other request. The access token is needed
+    # by all of them and keeps the root path.
+    await create_user(
+        db_session,
+        name_id="jane@example.com",
+        password="s3cret-pass",
+        role_name="consultant",
+    )
+
+    login = await client.post(
+        "/api/auth/login",
+        json={"email": "jane@example.com", "password": "s3cret-pass"},
+    )
+    refresh = await client.post("/api/auth/refresh")
+
+    for response in (login, refresh):
+        assert _cookie_paths(response) == {
+            "access_token": "/",
+            "refresh_token": "/api/auth",
+        }
+
+
+async def test_logout_clears_the_refresh_cookie_at_its_own_path(
+    client, db_session
+) -> None:
+    # A cookie is only removed when the clearing header carries the path it was set with.
+    await create_user(
+        db_session,
+        name_id="jane@example.com",
+        password="s3cret-pass",
+        role_name="consultant",
+    )
+    await _login(client)
+
+    response = await client.post("/api/auth/logout")
+
+    assert _cookie_paths(response) == {
+        "access_token": "/",
+        "refresh_token": "/api/auth",
+    }
+
+
 async def test_login_is_rate_limited(client, db_session) -> None:
     await create_user(
         db_session,
