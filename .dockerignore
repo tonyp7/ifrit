@@ -31,6 +31,9 @@ frontend/*.tsbuildinfo
 frontend/coverage/
 frontend/.eslintcache
 
+# End-to-end tests run against the image and are not part of it
+e2e/
+
 # Secrets — never sent to the build context, let alone baked into an image layer
 .env
 **/.env
