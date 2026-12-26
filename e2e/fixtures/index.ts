@@ -2,6 +2,14 @@ import { test as base, type APIRequestContext } from "@playwright/test";
 
 import { createAccount, SEED_ADMIN, signIn, type Account, type Role } from "./accounts";
 import { forwardedHeaders, randomClientAddress } from "./client";
+import {
+  addServiceLine,
+  createCompany,
+  createProject,
+  userId,
+  type Engagement,
+  type ProjectOptions,
+} from "./data";
 
 export { expect } from "@playwright/test";
 
@@ -10,6 +18,13 @@ type StorageState = Awaited<ReturnType<APIRequestContext["storageState"]>>;
 interface TestFixtures {
   /** A new account with exactly these roles, for tests that change or sign out of it. */
   newAccount: (roles: Role[]) => Promise<Account>;
+  /** A separate API session signed in as this account, closed when the test ends. */
+  apiFor: (account: Account) => Promise<APIRequestContext>;
+  /**
+   * A project between new companies, run by a new manager, with one service line that a new
+   * consultant is assigned to.
+   */
+  newEngagement: (options?: Pick<ProjectOptions, "type" | "status">) => Promise<Engagement>;
 }
 
 interface TestOptions {
@@ -74,5 +89,40 @@ export const test = base.extend<TestFixtures & TestOptions, WorkerFixtures>({
 
   newAccount: async ({ adminApi }, use) => {
     await use((roles) => createAccount(adminApi, roles));
+  },
+
+  apiFor: async ({ playwright, baseURL }, use) => {
+    const sessions: APIRequestContext[] = [];
+    await use(async (account) => {
+      const api = await playwright.request.newContext({
+        baseURL,
+        // Empty, so that a test's signed-in role is not carried into this session.
+        storageState: { cookies: [], origins: [] },
+        extraHTTPHeaders: forwardedHeaders(randomClientAddress()),
+      });
+      sessions.push(api);
+      await signIn(api, account);
+      return api;
+    });
+    await Promise.all(sessions.map((api) => api.dispose()));
+  },
+
+  newEngagement: async ({ adminApi, newAccount, apiFor }, use) => {
+    await use(async (options) => {
+      const manager = await newAccount(["manager"]);
+      const consultant = await newAccount(["consultant"]);
+      const client = await createCompany(adminApi);
+      const vendor = await createCompany(adminApi, { vendor: true });
+      const managerApi = await apiFor(manager);
+      const project = await createProject(managerApi, {
+        ...options,
+        client,
+        vendor,
+        managerIds: [await userId(managerApi)],
+      });
+      const consultantId = await userId(await apiFor(consultant));
+      const line = await addServiceLine(managerApi, project, [consultantId]);
+      return { manager, consultant, client, vendor, project, line };
+    });
   },
 });
