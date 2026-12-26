@@ -5,6 +5,7 @@
 !/backend/
 !/docker/
 !/docs/
+!/e2e/
 !/frontend/
 !/.github/
 !/README.md
@@ -45,6 +46,19 @@ frontend/.eslintcache
 # Documentation site (MkDocs): built output and the docs toolchain's virtualenv
 /site/
 docs/.venv/
+
+# End-to-end tests (Playwright): installs, saved sign-in state and run output
+e2e/node_modules/
+e2e/.auth/
+e2e/test-results/
+e2e/playwright-report/
+e2e/blob-report/
+# AI agent configuration stays local
+e2e/.claude/
+e2e/.agents/
+e2e/.mcp.json
+e2e/AGENTS.md
+e2e/CLAUDE.md
 
 # Logs (either stack)
 *.log

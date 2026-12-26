@@ -1,0 +1,5 @@
+# Generated files, not source: pnpm's lockfile, run output and saved sign-in state.
+pnpm-lock.yaml
+test-results/
+playwright-report/
+.auth/

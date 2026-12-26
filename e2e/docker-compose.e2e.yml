@@ -1,0 +1,76 @@
+# Disposable stack for the end-to-end tests: the production image, an empty database and the
+# Playwright runner. scripts/run.sh owns its lifecycle; it is removed, volumes included, after
+# each run. Every value here is a throwaway, and nothing is shared with the development or
+# production stacks. Never deploy from this file.
+
+name: ifrit-e2e
+
+services:
+  app:
+    image: ifrit-e2e:local
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    cap_add:
+      - CHOWN
+      - SETUID
+      - SETGID
+    ports:
+      # Only for running tests or a browser from the host; the runner below does not use it.
+      - "127.0.0.1:8090:8080"
+    environment:
+      DATABASE_URL: postgresql+asyncpg://ifrit:ifrit@db:5432/ifrit
+      JWT_SECRET_KEY: e2e-only-insecure-secret-key-0123456789abcdef0123456789abcdef0123456789abcdef
+      JWT_ALGORITHM: HS256
+      ACCESS_TOKEN_EXPIRE_MINUTES: "15"
+      REFRESH_TOKEN_EXPIRE_MINUTES: "10080"
+      CORS_ORIGINS: '["http://localhost:8080","http://localhost:8090"]'
+      COOKIE_SECURE: "false"
+      SEED_ADMIN_EMAIL: admin@e2e.example
+      SEED_ADMIN_PASSWORD: e2e-only-admin-password
+      STORAGE_ROOT: /app/storage
+      MAX_UPLOAD_BYTES: "10485760"
+      TZ: UTC
+      # Tests choose their own client address with X-Forwarded-For, so that each has its own
+      # sign-in limit. Trusting any sender is only safe because this stack holds no real data
+      # and is reachable from this machine alone.
+      FORWARDED_ALLOW_IPS: "*"
+    depends_on:
+      db:
+        condition: service_healthy
+
+  db:
+    image: postgres:19
+    environment:
+      POSTGRES_USER: ifrit
+      POSTGRES_PASSWORD: ifrit
+      POSTGRES_DB: ifrit
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ifrit -d ifrit"]
+      interval: 2s
+      timeout: 5s
+      retries: 30
+
+  playwright:
+    # Keep the tag in step with the @playwright/test version in package.json.
+    image: mcr.microsoft.com/playwright:v1.66.1-noble
+    profiles: [test]
+    # Shares the app's network, so the app is http://localhost:8080: a secure context to the
+    # browser, with no host port involved.
+    network_mode: "service:app"
+    init: true
+    ipc: host
+    # The caller's ids, so reports written into this folder are not owned by root.
+    user: "${E2E_UID:-1000}:${E2E_GID:-1000}"
+    working_dir: /work
+    volumes:
+      - .:/work
+    environment:
+      HOME: /tmp
+      CI: "${CI:-}"
+      E2E_BASE_URL: http://localhost:8080
+    entrypoint: ["node_modules/.bin/playwright", "test"]
