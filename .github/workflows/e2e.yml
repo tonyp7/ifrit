@@ -45,7 +45,10 @@ jobs:
       - run: pnpm typecheck
       # The script reads CI (set by the runner) through the compose file, which turns on the
       # retry with a trace and fails the run on a flaky test.
+      # A pull request runs the smoke tests; a push to main and the nightly run do everything.
       - run: scripts/run.sh
+        env:
+          E2E_SMOKE: ${{ github.event_name == 'pull_request' && '1' || '' }}
       - uses: actions/upload-artifact@v7
         if: failure()
         with:

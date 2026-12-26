@@ -72,5 +72,6 @@ services:
     environment:
       HOME: /tmp
       CI: "${CI:-}"
+      E2E_SMOKE: "${E2E_SMOKE:-}"
       E2E_BASE_URL: http://localhost:8080
     entrypoint: ["node_modules/.bin/playwright", "test"]

@@ -7,6 +7,17 @@ const isCI = !!process.env.CI;
 // run never sets this.
 const isAuthoring = !!process.env.E2E_AUTHORING;
 
+// Seed files (*.seed.spec.ts) prepare the data a test-authoring agent starts from. They are not
+// tests, so a normal run leaves them out.
+const seeds = isAuthoring ? [] : ["**/*.seed.spec.ts"];
+
+// Pull requests run the tests tagged @smoke; a phone runs only the tests tagged @phone. These are
+// set on each project because `--grep` on the command line does not filter a project that another
+// one depends on.
+const isSmoke = !!process.env.E2E_SMOKE;
+const smoke = isSmoke ? /@smoke/ : /.*/;
+const phone = isSmoke ? /(?=.*@phone)(?=.*@smoke)/ : /@phone/;
+
 export default defineConfig({
   testDir: "tests",
   fullyParallel: true,
@@ -28,13 +39,15 @@ export default defineConfig({
     {
       name: "desktop-chromium",
       use: { ...devices["Desktop Chrome"] },
-      testIgnore: "global/**",
+      testIgnore: ["global/**", ...seeds],
+      grep: smoke,
       dependencies: ["setup"],
     },
     {
       name: "mobile-chromium",
       use: { ...devices["Pixel 7"] },
-      testIgnore: "global/**",
+      testIgnore: ["global/**", ...seeds],
+      grep: phone,
       dependencies: ["setup"],
     },
     {
@@ -42,6 +55,8 @@ export default defineConfig({
       // run after the others and one at a time.
       name: "global",
       testMatch: "global/**/*.spec.ts",
+      testIgnore: seeds,
+      grep: smoke,
       use: { ...devices["Desktop Chrome"] },
       workers: 1,
       dependencies: isAuthoring ? ["setup"] : ["desktop-chromium", "mobile-chromium"],
