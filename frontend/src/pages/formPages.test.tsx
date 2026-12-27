@@ -16,6 +16,7 @@ const api = vi.hoisted(() => ({
   getUser: vi.fn(),
   listCompanies: vi.fn(),
   listCurrencies: vi.fn(),
+  updateProject: vi.fn(),
 }));
 
 vi.mock("@/api/companies", () => ({
@@ -27,7 +28,7 @@ vi.mock("@/api/companies", () => ({
 vi.mock("@/api/projects", () => ({
   getProject: api.getProject,
   createProject: vi.fn(),
-  updateProject: vi.fn(),
+  updateProject: api.updateProject,
 }));
 vi.mock("@/api/users", () => ({
   getUser: api.getUser,
@@ -304,5 +305,70 @@ describe("ProjectFormPage when a new project is saved", () => {
 
     await waitFor(() => expect(nameInput("name").value).toBe("Alpha"));
     expect(screen.getByRole("button", { name: "uploads 1" })).toBeTruthy();
+  });
+});
+
+describe("ProjectFormPage company fields", () => {
+  const linked = (active = true) => ({
+    ...project("p1", "Alpha"),
+    vendor_company_id: "v1",
+    vendor_company_name: "Zulu Vendor",
+    vendor_company_is_active: active,
+    client_company_id: "c1",
+    client_company_name: "Zulu Client",
+    client_company_is_active: true,
+  });
+  const field = (id: string) => document.getElementById(id)?.textContent;
+  const save = () => userEvent.click(screen.getByRole("button", { name: "Save" }));
+
+  async function open(record: ReturnType<typeof linked>) {
+    api.getProject.mockResolvedValue(record);
+    mount(<ProjectFormPage />, ["/projects/new", "/projects/:projectId"], "/projects/p1");
+    await waitFor(() => expect(nameInput("name").value).toBe("Alpha"));
+  }
+
+  it("names the project's companies when no search returns them", async () => {
+    await open(linked());
+
+    expect(field("vendor_company_id")).toBe("Zulu Vendor");
+    expect(field("client_company_id")).toBe("Zulu Client");
+  });
+
+  it("keeps and still names them when another field is saved", async () => {
+    api.updateProject.mockResolvedValue(linked());
+    await open(linked());
+
+    await userEvent.type(nameInput("name"), " renamed");
+    await save();
+
+    expect(api.updateProject).toHaveBeenCalledWith(
+      "p1",
+      expect.objectContaining({ vendor_company_id: "v1", client_company_id: "c1" }),
+    );
+    expect(field("vendor_company_id")).toBe("Zulu Vendor");
+    expect(field("client_company_id")).toBe("Zulu Client");
+  });
+
+  it("marks a deactivated company and blocks the save until it is replaced", async () => {
+    api.listCompanies.mockResolvedValue({
+      items: [{ id: "v2", legal_name: "Other Vendor", trading_name: null }],
+      total: 1,
+    });
+    api.updateProject.mockResolvedValue(linked());
+    await open(linked(false));
+
+    expect(field("vendor_company_id")).toBe("Zulu Vendor (inactive)");
+    await save();
+    expect(api.updateProject).not.toHaveBeenCalled();
+
+    await userEvent.click(document.getElementById("vendor_company_id")!);
+    await userEvent.click(await screen.findByRole("option", { name: "Other Vendor" }));
+    expect(field("vendor_company_id")).toBe("Other Vendor");
+    await save();
+
+    expect(api.updateProject).toHaveBeenCalledWith(
+      "p1",
+      expect.objectContaining({ vendor_company_id: "v2" }),
+    );
   });
 });

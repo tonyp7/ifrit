@@ -150,5 +150,8 @@
   "{{name}} is no longer over a reference.": "{{name}} n'est plus au-dessus d'une référence.",
   "To pick up a reference, press Space or Enter. Use the arrow keys to move it, Space or Enter to drop it, or Escape to cancel.": "Pour saisir une référence, appuyez sur Espace ou Entrée. Utilisez les flèches pour la déplacer, Espace ou Entrée pour la déposer, ou Échap pour annuler.",
   "projectCount_many": "{{count}} projets",
-  "Value can have at most {{count}} decimals_many": "La valeur peut avoir au plus {{count}} décimales"
+  "Value can have at most {{count}} decimals_many": "La valeur peut avoir au plus {{count}} décimales",
+  "Search companies…": "Rechercher une société…",
+  "No company found.": "Aucune société trouvée.",
+  "First {{count}} shown. Type to narrow the list.": "{{count}} premières affichées. Saisissez du texte pour affiner la liste."
 }
