@@ -9,7 +9,7 @@ test(
     const everyRole = await newAccount(["administrator", "manager", "billing", "consultant"]);
     const consultant = await newAccount(["consultant"]);
 
-    const navigation = page.getByRole("navigation");
+    const navigation = page.getByRole("navigation", { name: "Main navigation" });
     const profile = page.getByRole("button", { name: "Profile" });
 
     async function signIn({ email, password }: { email: string; password: string }) {
@@ -60,19 +60,16 @@ test(
     await navigation.getByRole("link", { name: "Configuration" }).click();
     await expect(page).toHaveURL("/configuration/general");
     await expectOnlyCurrent("Configuration");
-    await expect(page.getByRole("tab")).toHaveText([
-      "General",
-      "Companies",
-      "Users",
-      "Invoices",
-    ]);
-    await expect(page.getByRole("tab", { name: "General" })).toHaveAttribute(
-      "aria-selected",
-      "true",
+    await expect(
+      page.getByRole("navigation", { name: "Configuration" }).getByRole("link"),
+    ).toHaveText(["General", "Companies", "Users", "Invoices"]);
+    await expect(page.getByRole("link", { name: "General" })).toHaveAttribute(
+      "aria-current",
+      "page",
     );
 
     // 4. Open the "Users" tab.
-    await page.getByRole("tab", { name: "Users" }).click();
+    await page.getByRole("link", { name: "Users" }).click();
     await expect(page).toHaveURL("/configuration/users");
     await expectOnlyCurrent("Configuration");
 

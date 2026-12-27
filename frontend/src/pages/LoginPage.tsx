@@ -60,11 +60,13 @@ export function LoginPage() {
   }
 
   return (
-    <div className="bg-background flex min-h-screen flex-col items-center justify-center gap-4 p-4">
+    <main className="bg-background flex min-h-screen flex-col items-center justify-center gap-4 p-4">
       {banner && <InformationBanner {...banner} className="max-w-sm" />}
       <Card className="w-full max-w-sm">
         <CardHeader>
-          <CardTitle>{t("Sign in to Ifrit")}</CardTitle>
+          <CardTitle>
+            <h1>{t("Sign in to Ifrit")}</h1>
+          </CardTitle>
           <CardDescription>{t("Enter your email and password to continue.")}</CardDescription>
         </CardHeader>
         <CardContent>
@@ -108,6 +110,6 @@ export function LoginPage() {
           </form>
         </CardContent>
       </Card>
-    </div>
+    </main>
   );
 }

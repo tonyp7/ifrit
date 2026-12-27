@@ -1,3 +1,4 @@
+import { useId } from "react";
 import type { UseFormReturn } from "react-hook-form";
 import { useWatch } from "react-hook-form";
 import { useTranslation } from "react-i18next";
@@ -33,6 +34,7 @@ interface PartyFieldsProps {
  */
 export function PartyFields({ side, title, company, form, disabled }: PartyFieldsProps) {
   const { t } = useTranslation(["invoices", "company"]);
+  const fieldId = useId();
   const {
     register,
     setValue,
@@ -57,9 +59,9 @@ export function PartyFields({ side, title, company, form, disabled }: PartyField
       <legend className="px-1 text-sm font-medium">{title}</legend>
       {!disabled && addresses.length > 1 && (
         <div className="flex flex-col gap-2">
-          <Label htmlFor={`${side}_address_pick`}>{t("Address")}</Label>
+          <Label htmlFor={`${fieldId}-${side}_address_pick`}>{t("Address")}</Label>
           <Select onValueChange={pickAddress} disabled={disabled}>
-            <SelectTrigger id={`${side}_address_pick`}>
+            <SelectTrigger id={`${fieldId}-${side}_address_pick`}>
               <SelectValue placeholder={t("Copy one of the company's addresses…")} />
             </SelectTrigger>
             <SelectContent>
@@ -75,9 +77,9 @@ export function PartyFields({ side, title, company, form, disabled }: PartyField
         </div>
       )}
       <div className="flex flex-col gap-2">
-        <Label htmlFor={`${side}_name`}>{t("Name")}</Label>
+        <Label htmlFor={`${fieldId}-${side}_name`}>{t("Name")}</Label>
         <Input
-          id={`${side}_name`}
+          id={`${fieldId}-${side}_name`}
           maxLength={255}
           aria-invalid={!!sideErrors?.name}
           {...register(`${side}.name`)}
@@ -87,7 +89,6 @@ export function PartyFields({ side, title, company, form, disabled }: PartyField
         )}
       </div>
       <AddressFields
-        idPrefix={`${side}_`}
         field={(name) => register(`${side}.address.${name}`)}
         country={{
           value: country,

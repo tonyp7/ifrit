@@ -101,8 +101,8 @@ export function PartyIdentifiersTable({
 
   return (
     <div className="flex flex-col gap-3">
-      <div className="flex items-center justify-between">
-        <h3 className="text-sm font-medium">{t("Party Identifiers")}</h3>
+      <div className="flex items-center justify-between gap-3">
+        <h2 className="text-sm font-medium">{t("Party Identifiers")}</h2>
         <Button
           type="button"
           size="sm"
@@ -110,7 +110,7 @@ export function PartyIdentifiersTable({
           onClick={() => void handleAddClick()}
         >
           <Plus className="mr-2 h-4 w-4" aria-hidden="true" />
-          {t("Add", { ns: "common" })}
+          {t("Add identifier")}
         </Button>
       </div>
 
@@ -124,7 +124,9 @@ export function PartyIdentifiersTable({
               <TableHead>{t("Scheme")}</TableHead>
               <TableHead>{t("Value")}</TableHead>
               <TableHead>{t("Primary")}</TableHead>
-              <TableHead />
+              <TableHead>
+                <span className="sr-only">{t("Actions", { ns: "common" })}</span>
+              </TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -138,7 +140,10 @@ export function PartyIdentifiersTable({
               identifiers.map((identifier) => (
                 <TableRow key={identifier.id} className="relative">
                   <TableCell>
-                    <RowButton onClick={() => openEdit(identifier)}>
+                    <RowButton
+                      aria-label={`${t(ID_TYPE_LABELS[identifier.id_type])} ${identifier.id_value}`}
+                      onClick={() => openEdit(identifier)}
+                    >
                       {t(ID_TYPE_LABELS[identifier.id_type])}
                     </RowButton>
                   </TableCell>
@@ -155,7 +160,12 @@ export function PartyIdentifiersTable({
                         <DropdownMenuTrigger asChild>
                           <Button variant="ghost" size="sm" className="h-8 w-8 p-0">
                             <MoreHorizontal className="h-4 w-4" aria-hidden="true" />
-                            <span className="sr-only">{t("Actions", { ns: "common" })}</span>
+                            <span className="sr-only">
+                              {t("Actions for {{name}}", {
+                                ns: "common",
+                                name: identifier.id_value,
+                              })}
+                            </span>
                           </Button>
                         </DropdownMenuTrigger>
                         <DropdownMenuContent align="end">

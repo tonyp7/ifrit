@@ -96,9 +96,9 @@ test(
 
     // 5. The strip is above the timesheet.
     await page.getByRole("link", { name: "Timesheet" }).click();
-    await expect(page.getByRole("tab", { name: "Month" })).toBeVisible();
-    await expectAbove(banners, page.getByRole("tab", { name: "Week" }));
-    await expectAbove(banners, page.getByRole("tab", { name: "Month" }));
+    await expect(page.getByRole("radio", { name: "Month" })).toBeVisible();
+    await expectAbove(banners, page.getByRole("radio", { name: "Week" }));
+    await expectAbove(banners, page.getByRole("radio", { name: "Month" }));
 
     // 6. Someone who is not signed in sees it on the login page.
     // The signed-in session is shared with other tests, so it is not signed out.

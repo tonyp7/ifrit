@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { ReactElement } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -55,7 +55,8 @@ vi.mock("@/api/users", () => ({ listUsers: api.listUsers }));
 interface DialogCase {
   name: string;
   // A text input that holds one of the starting values.
-  inputId: string;
+  /** The label of the field that shows the value, which finds it only while the two are tied. */
+  label: string;
   // Valid starting values, and what the input shows for them.
   initial: Record<string, unknown>;
   shown: string;
@@ -69,7 +70,7 @@ const noop = () => undefined;
 const CASES: DialogCase[] = [
   {
     name: "AddressFormDialog",
-    inputId: "line1",
+    label: "Line 1",
     initial: {
       address_type: "registered",
       line1: "Rue de la Loi 1",
@@ -90,7 +91,7 @@ const CASES: DialogCase[] = [
   },
   {
     name: "IdentifierFormDialog",
-    inputId: "id_value",
+    label: "Value",
     initial: { id_type: "vat", id_value: "BE0123456789" },
     shown: "BE0123456789",
     save: () => api.addIdentifier,
@@ -106,7 +107,7 @@ const CASES: DialogCase[] = [
   },
   {
     name: "PayeeAccountFormDialog",
-    inputId: "account_identifier",
+    label: "IBAN",
     initial: {
       payment_means_code: "58",
       account_scheme: "iban",
@@ -127,7 +128,7 @@ const CASES: DialogCase[] = [
   },
   {
     name: "ServiceLineFormDialog",
-    inputId: "name",
+    label: "Name",
     initial: { name: "Development", quantity: "1", unit_price: "10" },
     shown: "Development",
     save: () => api.addServiceLine,
@@ -144,7 +145,7 @@ const CASES: DialogCase[] = [
   },
   {
     name: "ProjectReferenceFormDialog",
-    inputId: "reference-value",
+    label: "Value",
     initial: { kind: "purchase_order", label: "", value: "PO-1" },
     shown: "PO-1",
     save: () => api.addProjectReference,
@@ -160,7 +161,7 @@ const CASES: DialogCase[] = [
   },
   {
     name: "BillingMilestoneFormDialog",
-    inputId: "milestone-description",
+    label: "Description",
     initial: { description: "Kickoff", dueDate: null, percent: "", value: "100" },
     shown: "Kickoff",
     save: () => api.addBillingMilestone,
@@ -178,10 +179,8 @@ const CASES: DialogCase[] = [
   },
 ];
 
-function input(id: string): HTMLInputElement {
-  const element = document.getElementById(id);
-  if (!(element instanceof HTMLInputElement)) throw new Error(`no input #${id}`);
-  return element;
+function input(label: string): HTMLInputElement {
+  return screen.getByRole<HTMLInputElement>("textbox", { name: label });
 }
 
 beforeEach(() => {
@@ -198,34 +197,34 @@ describe.each(CASES)("$name", (dialog) => {
   it("opens with the values it was given", () => {
     render(dialog.mount(dialog.initial));
 
-    expect(input(dialog.inputId).value).toBe(dialog.shown);
+    expect(input(dialog.label).value).toBe(dialog.shown);
   });
 
   it("opens blank when it is given nothing", () => {
     render(dialog.mount());
 
-    expect(input(dialog.inputId).value).toBe("");
+    expect(input(dialog.label).value).toBe("");
   });
 
   it("starts from a clean slate the next time it is used", async () => {
     const first = render(dialog.mount());
-    await userEvent.type(input(dialog.inputId), "left over");
-    expect(input(dialog.inputId).value).toBe("left over");
+    await userEvent.type(input(dialog.label), "left over");
+    expect(input(dialog.label).value).toBe("left over");
     first.unmount();
 
     render(dialog.mount());
 
-    expect(input(dialog.inputId).value).toBe("");
+    expect(input(dialog.label).value).toBe("");
   });
 
   it("starts from the given values again after they were edited", async () => {
     const first = render(dialog.mount(dialog.initial));
-    await userEvent.type(input(dialog.inputId), "-edited");
+    await userEvent.type(input(dialog.label), "-edited");
     first.unmount();
 
     render(dialog.mount(dialog.initial));
 
-    expect(input(dialog.inputId).value).toBe(dialog.shown);
+    expect(input(dialog.label).value).toBe(dialog.shown);
   });
 
   it("shows a failed save's message, and not on the next use", async () => {
@@ -271,5 +270,30 @@ describe("ServiceLineFormDialog consultants", () => {
     );
 
     expect(screen.queryByText("Ada Lovelace")).toBeNull();
+  });
+});
+
+describe("ServiceLineFormDialog over the project form", () => {
+  it("names its own Name field, although the form behind it has one too", () => {
+    render(
+      <>
+        <label htmlFor="name">Name</label>
+        <input id="name" />
+        <ServiceLineFormDialog
+          open
+          onOpenChange={noop}
+          projectId="p1"
+          initialValues={{ name: "Development", quantity: "1", unit_price: "10" }}
+          minorUnit={2}
+          onSaved={noop}
+        />
+      </>,
+    );
+
+    const dialog = screen.getByRole("dialog");
+
+    expect(within(dialog).getByRole<HTMLInputElement>("textbox", { name: "Name" }).value).toBe(
+      "Development",
+    );
   });
 });

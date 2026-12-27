@@ -41,7 +41,7 @@ export function DueDatePicker({ id, value, onChange }: DueDatePickerProps) {
           {value ? formatDueDate(value) : t("Pick a date")}
         </Button>
       </PopoverTrigger>
-      <PopoverContent className="w-auto p-0" align="start">
+      <PopoverContent className="w-auto p-0" align="start" aria-label={t("Due date")}>
         <Calendar
           mode="single"
           selected={selected}

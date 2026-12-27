@@ -43,10 +43,10 @@ describe("PayeeAccountFormDialog", () => {
     expect(html).toContain("BIC");
     expect(html).toContain("Bank name");
     expect(html).toContain("Bank address");
-    expect(html).toContain('id="bank_line1"');
-    expect(html).toContain('id="bank_country_code"');
+    expect(html).toMatch(/id="[^"]*-line1"/);
+    expect(html).toMatch(/id="[^"]*-country_code"/);
     // The bank country is the country picker, still empty.
-    expect(html).toMatch(/id="bank_country_code"[^>]*role="combobox"/);
+    expect(html).toMatch(/id="[^"]*-country_code"[^>]*role="combobox"/);
     expect(html).toContain("Select a country…");
     expect(html).toContain("Primary for this currency");
   });

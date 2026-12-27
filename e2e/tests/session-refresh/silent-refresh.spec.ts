@@ -15,7 +15,7 @@ test(
     await page.getByLabel("Password").fill(administrator.password);
     await page.getByRole("button", { name: "Sign in" }).click();
     await page.getByRole("link", { name: "Configuration" }).click();
-    await page.getByRole("tab", { name: "Companies" }).click();
+    await page.getByRole("link", { name: "Companies" }).click();
     await expect(page).toHaveURL("/configuration/companies");
     await expect(page.getByRole("table")).toBeVisible();
 
@@ -42,7 +42,7 @@ test(
         new URL(response.url()).pathname === "/api/auth/refresh" &&
         response.request().method() === "POST",
     );
-    await page.getByRole("tab", { name: "Users" }).click();
+    await page.getByRole("link", { name: "Users" }).click();
     await page
       .getByRole("textbox", { name: "Search by name or login identity…" })
       .fill(administrator.email);
@@ -56,7 +56,7 @@ test(
 
     // 5. Remove all cookies, then move on to another screen.
     await context.clearCookies();
-    await page.getByRole("tab", { name: "Companies" }).click();
+    await page.getByRole("link", { name: "Companies" }).click();
     await expect(page).toHaveURL("/login");
     await expect(page.getByText("Sign in to Ifrit")).toBeVisible();
     expect(await marker()).toBe(true);

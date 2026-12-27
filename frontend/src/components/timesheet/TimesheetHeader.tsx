@@ -2,10 +2,14 @@ import { ChevronLeft, ChevronRight } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
 import { Button } from "@/components/ui/button";
-import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { formatMonthLabel, getIsoWeekNumber } from "@/lib/timesheetDates";
 import { formatHoursDisplay } from "@/lib/timesheetHours";
 import type { PeriodType } from "@/types/timesheet";
+
+// The look of a segmented control: the chosen item is raised out of a tinted track.
+const PERIOD_ITEM =
+  "hover:text-muted-foreground data-[state=on]:bg-background data-[state=on]:text-foreground data-[state=on]:hover:bg-background data-[state=on]:hover:text-foreground h-8 min-w-0 rounded-sm px-3 hover:bg-transparent data-[state=on]:shadow-sm";
 
 interface TimesheetHeaderProps {
   periodType: PeriodType;
@@ -31,15 +35,21 @@ export function TimesheetHeader({
 
   return (
     <div className="flex flex-wrap items-center justify-between gap-3 border-b p-4">
-      <Tabs
+      <ToggleGroup
+        type="single"
         value={periodType}
-        onValueChange={(value) => onPeriodTypeChange(value as PeriodType)}
+        // Pressing the current choice again reports an empty value: it stays chosen.
+        onValueChange={(value) => value && onPeriodTypeChange(value as PeriodType)}
+        aria-label={t("Period")}
+        className="bg-secondary text-muted-foreground inline-flex h-10 gap-0 rounded-md p-1"
       >
-        <TabsList>
-          <TabsTrigger value="week">{t("Week")}</TabsTrigger>
-          <TabsTrigger value="month">{t("Month")}</TabsTrigger>
-        </TabsList>
-      </Tabs>
+        <ToggleGroupItem value="week" className={PERIOD_ITEM}>
+          {t("Week")}
+        </ToggleGroupItem>
+        <ToggleGroupItem value="month" className={PERIOD_ITEM}>
+          {t("Month")}
+        </ToggleGroupItem>
+      </ToggleGroup>
 
       <div className="flex items-center gap-2">
         <Button

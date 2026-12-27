@@ -45,5 +45,6 @@
   "Administrator": "Administrator",
   "Manager": "Manager",
   "Consultant": "Consultant",
-  "Billing": "Billing"
+  "Billing": "Billing",
+  "Password strength": "Password strength"
 }

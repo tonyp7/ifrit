@@ -183,7 +183,7 @@ export function UsersTable() {
     },
     {
       id: "actions",
-      header: "",
+      header: () => <span className="sr-only">{t("Actions", { ns: "common" })}</span>,
       enableHiding: false,
       enableSorting: false,
       cell: ({ row }) => {
@@ -194,7 +194,9 @@ export function UsersTable() {
               <DropdownMenuTrigger asChild>
                 <Button variant="ghost" size="sm" className="h-8 w-8 p-0">
                   <MoreHorizontal className="h-4 w-4" aria-hidden="true" />
-                  <span className="sr-only">{t("Actions", { ns: "common" })}</span>
+                  <span className="sr-only">
+                    {t("Actions for {{name}}", { ns: "common", name: row.original.full_name })}
+                  </span>
                 </Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end">

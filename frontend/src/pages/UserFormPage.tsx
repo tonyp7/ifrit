@@ -225,7 +225,9 @@ export function UserFormPage() {
     <div className="mx-auto max-w-3xl p-4">
       <Card>
         <CardHeader>
-          <CardTitle>{isNew ? t("New User") : t("Edit User")}</CardTitle>
+          <CardTitle>
+            <h1>{isNew ? t("New User") : t("Edit User")}</h1>
+          </CardTitle>
         </CardHeader>
         <CardContent>
           <form onSubmit={handleSubmit(onSubmit)}>

@@ -65,7 +65,7 @@ export function SupportingDocumentsSectionView({
 
   return (
     <div className="flex flex-col gap-3">
-      <h3 className="text-sm font-medium">{t("Supporting Documents")}</h3>
+      <h2 className="text-sm font-medium">{t("Supporting Documents")}</h2>
 
       {loadFailed && (
         <p className="text-destructive text-sm">{t("Failed to load documents.")}</p>
@@ -120,7 +120,10 @@ export function SupportingDocumentsSectionView({
             <p className="text-muted-foreground text-xs">
               {t("Uploading {{name}}…", { name: upload.fileName ?? "" })}
             </p>
-            <Progress value={upload.progress} />
+            <Progress
+              value={upload.progress}
+              aria-label={t("Uploading {{name}}…", { name: upload.fileName ?? "" })}
+            />
           </div>
         )}
         {(upload.status === "rejected" || upload.status === "error") && upload.error && (

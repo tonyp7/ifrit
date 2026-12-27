@@ -1,3 +1,4 @@
+import { useId } from "react";
 import { useTranslation } from "react-i18next";
 
 import { Checkbox } from "@/components/ui/checkbox";
@@ -27,6 +28,7 @@ export function MilestoneBillingPanel({
   disabled,
 }: MilestoneBillingPanelProps) {
   const { t } = useTranslation(["invoices"]);
+  const fieldId = useId();
 
   function toggle(id: string, checked: boolean) {
     onSelectedChange(
@@ -48,14 +50,14 @@ export function MilestoneBillingPanel({
           {milestones.map((milestone) => (
             <div key={milestone.id} className="flex items-start gap-2">
               <Checkbox
-                id={`milestone_${milestone.id}`}
+                id={`${fieldId}-milestone_${milestone.id}`}
                 checked={selected.includes(milestone.id)}
                 disabled={disabled}
                 onCheckedChange={(checked) => toggle(milestone.id, checked === true)}
                 className="mt-0.5"
               />
               <Label
-                htmlFor={`milestone_${milestone.id}`}
+                htmlFor={`${fieldId}-milestone_${milestone.id}`}
                 className="flex min-w-0 flex-1 items-start justify-between gap-4 font-normal"
               >
                 <span className="flex min-w-0 flex-col gap-0.5">

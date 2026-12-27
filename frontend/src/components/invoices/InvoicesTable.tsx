@@ -259,7 +259,7 @@ export function InvoicesTableView({
     {
       id: "actions",
       enableHiding: false,
-      header: "",
+      header: () => <span className="sr-only">{t("Actions", { ns: "common" })}</span>,
       enableSorting: false,
       cell: ({ row }) => (
         // Above the link that covers the row, so the menu opens instead of the invoice.
@@ -268,7 +268,18 @@ export function InvoicesTableView({
             <DropdownMenuTrigger asChild>
               <Button variant="ghost" size="sm" className="h-8 w-8 p-0">
                 <MoreHorizontal className="h-4 w-4" aria-hidden="true" />
-                <span className="sr-only">{t("Actions", { ns: "common" })}</span>
+                <span className="sr-only">
+                  {t("Actions for {{name}}", {
+                    ns: "common",
+                    name:
+                      row.original.number ??
+                      [
+                        row.original.project_name,
+                        row.original.client_name,
+                        new Date(row.original.created_at).toLocaleDateString(currentLocale()),
+                      ].join(", "),
+                  })}
+                </span>
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end">

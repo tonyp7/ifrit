@@ -1,5 +1,5 @@
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useMemo, useState } from "react";
+import { useMemo, useState, useId } from "react";
 import { useForm, useWatch } from "react-hook-form";
 import { useTranslation } from "react-i18next";
 import { z } from "zod";
@@ -53,6 +53,7 @@ export function BillingMilestoneFormDialog({
   onSaved,
 }: BillingMilestoneFormDialogProps) {
   const { t } = useTranslation(["projects", "common"]);
+  const fieldId = useId();
   const [formError, setFormError] = useState<string | null>(null);
   // With no contract value there is nothing to take a percentage of: only the value can be
   // entered.
@@ -141,9 +142,9 @@ export function BillingMilestoneFormDialog({
         </DialogHeader>
         <form onSubmit={handleSubmit(onSubmit)} className="flex flex-col gap-4">
           <div className="flex flex-col gap-2">
-            <Label htmlFor="milestone-description">{t("Description")}</Label>
+            <Label htmlFor={`${fieldId}-milestone-description`}>{t("Description")}</Label>
             <Input
-              id="milestone-description"
+              id={`${fieldId}-milestone-description`}
               aria-invalid={!!errors.description}
               {...register("description")}
             />
@@ -153,9 +154,9 @@ export function BillingMilestoneFormDialog({
           </div>
 
           <div className="flex flex-col gap-2">
-            <Label htmlFor="milestone-due-date">{t("Due date")}</Label>
+            <Label htmlFor={`${fieldId}-milestone-due-date`}>{t("Due date")}</Label>
             <DueDatePicker
-              id="milestone-due-date"
+              id={`${fieldId}-milestone-due-date`}
               value={dueDate}
               onChange={(next) => setValue("dueDate", next)}
             />
@@ -163,9 +164,9 @@ export function BillingMilestoneFormDialog({
 
           <div className="grid grid-cols-2 gap-4">
             <div className="flex flex-col gap-2">
-              <Label htmlFor="milestone-percent">%</Label>
+              <Label htmlFor={`${fieldId}-milestone-percent`}>%</Label>
               <Input
-                id="milestone-percent"
+                id={`${fieldId}-milestone-percent`}
                 inputMode="decimal"
                 disabled={!hasContractValue}
                 value={percent}
@@ -178,9 +179,9 @@ export function BillingMilestoneFormDialog({
               )}
             </div>
             <div className="flex flex-col gap-2">
-              <Label htmlFor="milestone-value">{t("Value")}</Label>
+              <Label htmlFor={`${fieldId}-milestone-value`}>{t("Value")}</Label>
               <Input
-                id="milestone-value"
+                id={`${fieldId}-milestone-value`}
                 inputMode="decimal"
                 aria-invalid={!!errors.value}
                 value={value}

@@ -137,7 +137,7 @@ export function ProjectsTableView({
     },
     {
       id: "actions",
-      header: "",
+      header: () => <span className="sr-only">{t("Actions", { ns: "common" })}</span>,
       enableHiding: false,
       enableSorting: false,
       cell: ({ row }) => (
@@ -146,7 +146,9 @@ export function ProjectsTableView({
             <DropdownMenuTrigger asChild>
               <Button variant="ghost" size="sm" className="h-8 w-8 p-0">
                 <MoreHorizontal className="h-4 w-4" aria-hidden="true" />
-                <span className="sr-only">{t("Actions", { ns: "common" })}</span>
+                <span className="sr-only">
+                  {t("Actions for {{name}}", { ns: "common", name: row.original.name })}
+                </span>
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end">

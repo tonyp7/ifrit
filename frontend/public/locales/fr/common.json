@@ -43,5 +43,7 @@
   "Search countries…": "Rechercher un pays…",
   "No country found.": "Aucun pays trouvé.",
   "Drag to reorder {{name}}": "Faites glisser pour réordonner {{name}}",
-  "View": "Afficher"
+  "View": "Afficher",
+  "Actions for {{name}}": "Actions pour {{name}}",
+  "Main navigation": "Navigation principale"
 }

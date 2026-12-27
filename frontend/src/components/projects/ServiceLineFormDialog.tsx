@@ -1,23 +1,12 @@
 import { zodResolver } from "@hookform/resolvers/zod";
-import { Check, X } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState, useId } from "react";
 import { useForm, useWatch } from "react-hook-form";
 import { useTranslation } from "react-i18next";
 import { z } from "zod";
 
 import { ApiError } from "@/api/client";
 import { addServiceLine, updateServiceLine } from "@/api/projects";
-import { listUsers } from "@/api/users";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import {
-  Command,
-  CommandEmpty,
-  CommandGroup,
-  CommandInput,
-  CommandItem,
-  CommandList,
-} from "@/components/ui/command";
 import {
   Dialog,
   DialogContent,
@@ -27,7 +16,6 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import {
   Select,
   SelectContent,
@@ -37,18 +25,14 @@ import {
 } from "@/components/ui/select";
 import { Spinner } from "@/components/ui/spinner";
 import { ConsultantName } from "@/components/projects/ConsultantName";
+import { PeoplePicker } from "@/components/projects/PeoplePicker";
 import { formatMoneyInput, formatQuantityInput, stripGrouping } from "@/lib/format";
 import { type ServiceLineConsultant, UOM_LABELS, type Uom } from "@/types/project";
-import type { User } from "@/types/user";
 
 const UOM_VALUES = Object.keys(UOM_LABELS) as [Uom, ...Uom[]];
 // Values may be pre-filled already comma-grouped (see formatQuantityInput/formatMoneyInput):
 // strip that before checking shape, same as on submit.
 const DECIMAL_PATTERN = /^\d+(\.\d+)?$/;
-// Matches CompaniesTable's search debounce: same rationale, applied here to the
-// consultant picker's server-side search.
-const SEARCH_DEBOUNCE_MS = 300;
-
 const _shapeSchema = z.object({
   name: z.string(),
   quantity: z.string(),
@@ -94,15 +78,13 @@ export function ServiceLineFormDialog({
   minorUnit,
 }: ServiceLineFormDialogProps) {
   const { t } = useTranslation(["projects", "common"]);
+  const fieldId = useId();
   const [formError, setFormError] = useState<string | null>(null);
   // Edit and Duplicate create this dialog already open, so the line's consultants have to be
   // here from the first render: the reset below only runs when `open` changes.
   const [selectedConsultants, setSelectedConsultants] = useState<ServiceLineConsultant[]>(
     initialConsultants ?? [],
   );
-  const [consultantPopoverOpen, setConsultantPopoverOpen] = useState(false);
-  const [consultantSearch, setConsultantSearch] = useState("");
-  const [consultantResults, setConsultantResults] = useState<User[]>([]);
 
   const schema = useMemo(
     () =>
@@ -159,45 +141,14 @@ export function ServiceLineFormDialog({
   // form and the state above start from the props and nothing needs resetting on open. A parent
   // that kept one mounted across uses would have to give it a `key` instead.
 
-  // Server-side search: only fetches while the picker is open. Instant on open
-  // (empty query), debounced while typing.
-  useEffect(() => {
-    if (!consultantPopoverOpen) return;
-    let cancelled = false;
-    const handle = setTimeout(
-      () => {
-        listUsers({
-          role: "consultant",
-          search: consultantSearch || undefined,
-        })
-          .then((response) => {
-            if (!cancelled) setConsultantResults(response.items);
-          })
-          .catch(() => {
-            if (!cancelled) setConsultantResults([]);
-          });
-      },
-      consultantSearch ? SEARCH_DEBOUNCE_MS : 0,
-    );
-    return () => {
-      cancelled = true;
-      clearTimeout(handle);
-    };
-  }, [consultantPopoverOpen, consultantSearch]);
-
   const uom = useWatch({ control, name: "uom" });
 
-  function toggleConsultant(consultant: ServiceLineConsultant) {
-    setSelectedConsultants((prev) => {
-      const next = prev.some((c) => c.id === consultant.id)
-        ? prev.filter((c) => c.id !== consultant.id)
-        : [...prev, consultant];
-      setValue(
-        "user_ids",
-        next.map((c) => c.id),
-      );
-      return next;
-    });
+  function handleConsultantsChange(next: ServiceLineConsultant[]) {
+    setSelectedConsultants(next);
+    setValue(
+      "user_ids",
+      next.map((c) => c.id),
+    );
   }
 
   // A since-deleted user is still shown (history) but can't be saved back onto the line.
@@ -235,22 +186,26 @@ export function ServiceLineFormDialog({
         </DialogHeader>
         <form onSubmit={handleSubmit(onSubmit)} className="flex flex-col gap-4">
           <div className="flex flex-col gap-2">
-            <Label htmlFor="name">{t("Name")}</Label>
-            <Input id="name" maxLength={255} {...register("name")} />
+            <Label htmlFor={`${fieldId}-name`}>{t("Name")}</Label>
+            <Input id={`${fieldId}-name`} maxLength={255} {...register("name")} />
           </div>
 
           <div className="grid grid-cols-2 gap-4">
             <div className="flex flex-col gap-2">
-              <Label htmlFor="quantity">{t("Quantity")}</Label>
-              <Input id="quantity" inputMode="decimal" {...register("quantity")} />
+              <Label htmlFor={`${fieldId}-quantity`}>{t("Quantity")}</Label>
+              <Input
+                id={`${fieldId}-quantity`}
+                inputMode="decimal"
+                {...register("quantity")}
+              />
               {errors.quantity && (
                 <p className="text-destructive text-sm">{errors.quantity.message}</p>
               )}
             </div>
             <div className="flex flex-col gap-2">
-              <Label htmlFor="uom">{t("Unit")}</Label>
+              <Label htmlFor={`${fieldId}-uom`}>{t("Unit")}</Label>
               <Select value={uom} onValueChange={(value) => setValue("uom", value as Uom)}>
-                <SelectTrigger id="uom">
+                <SelectTrigger id={`${fieldId}-uom`}>
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -265,8 +220,12 @@ export function ServiceLineFormDialog({
           </div>
 
           <div className="flex flex-col gap-2">
-            <Label htmlFor="unit_price">{t("Unit price")}</Label>
-            <Input id="unit_price" inputMode="decimal" {...register("unit_price")} />
+            <Label htmlFor={`${fieldId}-unit_price`}>{t("Unit price")}</Label>
+            <Input
+              id={`${fieldId}-unit_price`}
+              inputMode="decimal"
+              {...register("unit_price")}
+            />
             {errors.unit_price && (
               <p className="text-destructive text-sm">{errors.unit_price.message}</p>
             )}
@@ -274,64 +233,15 @@ export function ServiceLineFormDialog({
 
           <div className="flex flex-col gap-2">
             <Label>{t("Consultants")}</Label>
-            <Popover open={consultantPopoverOpen} onOpenChange={setConsultantPopoverOpen}>
-              <PopoverTrigger asChild>
-                <Button type="button" variant="outline" className="w-fit">
-                  {t("Select consultants…")}
-                </Button>
-              </PopoverTrigger>
-              <PopoverContent className="w-72 p-0" align="start">
-                <Command shouldFilter={false}>
-                  <CommandInput
-                    placeholder={t("Search consultants…")}
-                    value={consultantSearch}
-                    onValueChange={setConsultantSearch}
-                  />
-                  <CommandList>
-                    <CommandEmpty>{t("No consultants found.")}</CommandEmpty>
-                    <CommandGroup>
-                      {consultantResults.map((consultant) => {
-                        const isSelected = selectedConsultants.some(
-                          (c) => c.id === consultant.id,
-                        );
-                        return (
-                          <CommandItem
-                            key={consultant.id}
-                            value={consultant.id}
-                            onSelect={() => toggleConsultant(consultant)}
-                          >
-                            <span className="flex h-4 w-4 items-center justify-center">
-                              {isSelected && <Check className="h-4 w-4" aria-hidden="true" />}
-                            </span>
-                            {consultant.full_name}
-                          </CommandItem>
-                        );
-                      })}
-                    </CommandGroup>
-                  </CommandList>
-                </Command>
-              </PopoverContent>
-            </Popover>
-
-            {selectedConsultants.length > 0 && (
-              <div className="flex flex-wrap gap-2">
-                {selectedConsultants.map((consultant) => (
-                  <Badge key={consultant.id} variant="secondary" className="gap-1 pr-1">
-                    <ConsultantName consultant={consultant} />
-                    <button
-                      type="button"
-                      onClick={() => toggleConsultant(consultant)}
-                      className="hover:bg-background rounded-full p-0.5"
-                    >
-                      <X className="h-3 w-3" aria-hidden="true" />
-                      <span className="sr-only">
-                        {t("Remove {{name}}", { name: consultant.full_name })}
-                      </span>
-                    </button>
-                  </Badge>
-                ))}
-              </div>
-            )}
+            <PeoplePicker
+              role="consultant"
+              selected={selectedConsultants}
+              onChange={(next) => handleConsultantsChange(next as ServiceLineConsultant[])}
+              buttonLabel={t("Select consultants…")}
+              searchLabel={t("Search consultants…")}
+              emptyLabel={t("No consultants found.")}
+              renderChip={(consultant) => <ConsultantName consultant={consultant} />}
+            />
             {hasDeletedConsultant && (
               <p className="text-destructive text-sm">
                 {t("Remove deleted consultants before saving.")}

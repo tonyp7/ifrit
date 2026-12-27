@@ -152,5 +152,6 @@
   "Save changes": "Save changes",
   "Couldn't load the information banner settings.": "Couldn't load the information banner settings.",
   "Information banner settings saved": "Information banner settings saved",
-  "Information banner saved": "Information banner saved"
+  "Information banner saved": "Information banner saved",
+  "{{name}}, part {{number}}": "{{name}}, part {{number}}"
 }

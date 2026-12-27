@@ -17,7 +17,7 @@ test(
     // 1. Open the form for a new user.
     await page.goto("/");
     await page.getByRole("link", { name: "Configuration" }).click();
-    await page.getByRole("tab", { name: "Users" }).click();
+    await page.getByRole("link", { name: "Users" }).click();
     await page.getByRole("button", { name: "New" }).click();
     await expect(page.getByText("New User")).toBeVisible();
     await expect(page.getByRole("checkbox", { name: "Consultant" })).toBeChecked();
@@ -34,14 +34,14 @@ test(
     await expect(page.getByText("User saved.")).toBeVisible();
 
     // 3. Find the new user in the list.
-    await page.getByRole("tab", { name: "Users" }).click();
+    await page.getByRole("link", { name: "Users" }).click();
     await page
       .getByRole("textbox", { name: "Search by name or login identity…" })
       .fill(suffix);
     await expect(page.getByText("1 user", { exact: true })).toBeVisible();
     const row = page.getByRole("row").filter({ hasText: loginIdentity });
     await expect(row).toHaveCount(1);
-    await expect(row.getByRole("cell", { name: fullName })).toBeVisible();
+    await expect(row.getByRole("cell", { name: fullName, exact: true })).toBeVisible();
     await expect(row.getByRole("cell", { name: "Consultant", exact: true })).toBeVisible();
     await expect(row.getByRole("cell", { name: "Local", exact: true })).toBeVisible();
 
@@ -61,7 +61,7 @@ test(
     await other.goto("/");
     await signInAsNewUser();
     await expect(other).toHaveURL("/");
-    await expect(other.getByRole("tab", { name: "Month" })).toBeVisible();
+    await expect(other.getByRole("radio", { name: "Month" })).toBeVisible();
 
     // 5. As administrator, ask to delete the user.
     await row.getByRole("button", { name: "Actions" }).click();

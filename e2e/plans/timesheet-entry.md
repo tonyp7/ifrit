@@ -11,7 +11,7 @@ Preconditions: a new engagement (`newEngagement`): an `Active` project P with on
 
 Dates: "today" is the current UTC date, computed when the test runs. D is its day of the month, W its short English weekday ("Mon" to "Sun"), "Month YYYY" its long month and year, N its ISO week number. Today is inside both the current month and the current Monday-to-Sunday week, so no navigation is needed on any day.
 
-Layouts: desktop opens on tab "Month" with a grid; the phone (390x844) opens on tab "Week" with a day strip and one detail card.
+Layouts: desktop opens on choice "Month" with a grid; the phone (390x844) opens on choice "Week" with a day strip and one detail card.
 
 Locators:
 
@@ -32,7 +32,7 @@ Locators:
 
 **Steps:**
 
-1. Sign in as the seeded consultant and open `/`. - expect: Desktop: tab "Month" is selected, with text "Month YYYY" and "Total: 0h" - expect: Phone: tab "Week" is selected, with text "Week N" and "Total: 0h" - expect: Text "No service lines added yet. Use “Add service line” below to start logging time." is shown
+1. Sign in as the seeded consultant and open `/`. - expect: Desktop: radio "Month" is checked, with text "Month YYYY" and "Total: 0h" - expect: Phone: radio "Week" is checked, with text "Week N" and "Total: 0h" - expect: Text "No service lines added yet. Use “Add service line” below to start logging time." is shown
 2. Click the "Add service line" combobox and click the option named "P — L" (the seeded project, an em dash, the seeded line). - expect: The message is gone - expect: Desktop: a row shows P, L and a button "Remove service line" - expect: Phone: the detail card shows P, L, a spinbutton "Hours" and a button "Remove service line"
 3. Phone only: tap today's day chip. - expect: Level-2 heading with today's weekday, month and day (for example the form "Saturday, August 1")
 4. Type `7.5` into today's hours input without leaving it (desktop: the spinbutton at position D - 1 in P's row; phone: the card's spinbutton). - expect: Text "Total: 7.5h" is shown before the cell is saved - expect: Desktop: P's row ends with cell "7.5h" - expect: Phone: today's chip name ends with "7.5h" and the bottom bar reads "Month to date: 7.5h"

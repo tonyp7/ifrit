@@ -32,7 +32,7 @@ Locators are the same on desktop and phone; only the position of the bar differs
 
 1. Signed out, open `/`. - expect: Address `/login` - expect: Text "Sign in to Ifrit", textbox "Email", textbox "Password", button "Sign in" - expect: No registration or forgot-password link
 2. Fill textbox "Email" with the consultant's email and textbox "Password" with a wrong password; click button "Sign in". - expect: Text "Invalid email or password" - expect: Still `/login`
-3. Fill textbox "Password" with the correct password; click button "Sign in". - expect: Address `/`, tab "Month" visible - expect: Link "Timesheet" is current
+3. Fill textbox "Password" with the correct password; click button "Sign in". - expect: Address `/`, radio "Month" visible - expect: Link "Timesheet" is current
 4. Check the links in the navigation, then open each denied address of the role in the table, waiting for button "Profile" each time. - expect: Exactly the role's links, in order after "Timesheet", plus button "Profile" - expect: Each denied address ends at `/` with "Timesheet" current
 5. Open each allowed address of the role. - expect: The address is kept (`/configuration` becomes `/configuration/general`) - expect: The matching link ("Timesheet", "Reporting", "Projects", "Invoices" or "Configuration") is current
 6. Click button "Profile", then menuitem "Sign Out". Then open `/`. - expect: Address `/login` after signing out - expect: Opening `/` ends at `/login` again

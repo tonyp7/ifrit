@@ -47,7 +47,7 @@ describe("BillingMilestonesSectionView", () => {
   it("shows only the title and the add button without milestones", () => {
     const html = render();
     expect(html).toContain("Billing Milestones");
-    expect(html).toContain("Add");
+    expect(html).toContain("Add billing milestone");
     expect(html).not.toContain("<table");
     expect(html).not.toContain(WARNING);
   });
@@ -103,7 +103,7 @@ describe("BillingMilestonesSectionView", () => {
     const html = render({ milestones: three, readOnly: true });
     expect(html).toContain("Kick-off");
     expect(html).not.toContain("Drag to reorder");
-    expect(html).not.toContain(">Add<");
+    expect(html).not.toContain("Add billing milestone");
     expect(html).not.toContain("Actions");
   });
 });

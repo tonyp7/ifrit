@@ -95,8 +95,8 @@ export function PayeeAccountsTable({
 
   return (
     <div className="flex flex-col gap-3">
-      <div className="flex items-center justify-between">
-        <h3 className="text-sm font-medium">{t("Payee Accounts")}</h3>
+      <div className="flex items-center justify-between gap-3">
+        <h2 className="text-sm font-medium">{t("Payee Accounts")}</h2>
         <Button
           type="button"
           size="sm"
@@ -104,7 +104,7 @@ export function PayeeAccountsTable({
           onClick={() => void handleAddClick()}
         >
           <Plus className="mr-2 h-4 w-4" aria-hidden="true" />
-          {t("Add", { ns: "common" })}
+          {t("Add payee account")}
         </Button>
       </div>
 
@@ -119,7 +119,9 @@ export function PayeeAccountsTable({
               <TableHead>{t("Currency")}</TableHead>
               <TableHead>{t("Bank")}</TableHead>
               <TableHead>{t("Primary")}</TableHead>
-              <TableHead />
+              <TableHead>
+                <span className="sr-only">{t("Actions", { ns: "common" })}</span>
+              </TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -133,7 +135,10 @@ export function PayeeAccountsTable({
               accounts.map((account) => (
                 <TableRow key={account.id} className="relative">
                   <TableCell>
-                    <RowButton onClick={() => openEdit(account)}>
+                    <RowButton
+                      aria-label={`${t(PAYMENT_MEANS_LABELS[account.payment_means_code])}, ${account.account_identifier}`}
+                      onClick={() => openEdit(account)}
+                    >
                       {t(PAYMENT_MEANS_LABELS[account.payment_means_code])}
                     </RowButton>
                   </TableCell>
@@ -156,7 +161,12 @@ export function PayeeAccountsTable({
                         <DropdownMenuTrigger asChild>
                           <Button variant="ghost" size="sm" className="h-8 w-8 p-0">
                             <MoreHorizontal className="h-4 w-4" aria-hidden="true" />
-                            <span className="sr-only">{t("Actions", { ns: "common" })}</span>
+                            <span className="sr-only">
+                              {t("Actions for {{name}}", {
+                                ns: "common",
+                                name: account.account_identifier,
+                              })}
+                            </span>
                           </Button>
                         </DropdownMenuTrigger>
                         <DropdownMenuContent align="end">

@@ -198,5 +198,12 @@
   "Allow pop-ups for this site to see the preview.": "请允许此网站弹出窗口以查看预览。",
   "Download PDF": "下载 PDF",
   "Failed to download the PDF.": "无法下载 PDF。",
-  "The PDF could not be produced, so the invoice was not issued. Try again later.": "无法生成 PDF，因此发票未开具。请稍后重试。"
+  "The PDF could not be produced, so the invoice was not issued. Try again later.": "无法生成 PDF，因此发票未开具。请稍后重试。",
+  "{{name}}, line {{number}}": "{{name}}，第 {{number}} 行",
+  "{{name}}, tax {{number}}": "{{name}}，第 {{number}} 项税费",
+  "{{name}}, reference {{number}}": "{{name}}，第 {{number}} 个参考号",
+  "Delete line {{number}}": "删除第 {{number}} 行",
+  "Delete tax {{number}}": "删除第 {{number}} 项税费",
+  "Remove reference {{number}}": "移除第 {{number}} 个参考号",
+  "Tax {{number}}": "税费 {{number}}"
 }

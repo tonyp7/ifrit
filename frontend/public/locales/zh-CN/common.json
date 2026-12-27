@@ -43,5 +43,7 @@
   "Search countries…": "搜索国家或地区…",
   "No country found.": "未找到国家或地区。",
   "Drag to reorder {{name}}": "拖动以重新排序“{{name}}”",
-  "View": "查看"
+  "View": "查看",
+  "Actions for {{name}}": "{{name}} 的操作",
+  "Main navigation": "主导航"
 }

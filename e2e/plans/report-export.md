@@ -25,6 +25,6 @@ The contents of the file are not checked.
 
 **Steps:**
 
-1. Open `/`, then click link "Reporting". - expect: Address `/reporting`, tab "Month" selected - expect: A row shows P, L and C's name, and text "Total: 6h" is shown
+1. Open `/`, then click link "Reporting". - expect: Address `/reporting`, choice "Month" checked - expect: A row shows P, L and C's name, and text "Total: 6h" is shown
 2. Click button "Export". - expect: Menu "Export" has enabled menuitems "Export as PDF", "Export as Excel" and "Export as CSV" - expect: Below them is the text "Export as…" with menuitemradio "Hours" (checked) and "Days" (not checked)
 3. Start waiting for the `download` event and the `GET /api/time-entries/report/export` response, then click menuitem "Export as PDF". - expect: The response is 200 with content type `application/pdf` - expect: A file is downloaded with the suggested name `<month>-<year>.pdf` and `download.failure()` is null - expect: The page is still `/reporting` and P's row is still shown

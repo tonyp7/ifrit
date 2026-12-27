@@ -23,5 +23,5 @@ The document row is a list item and the file name is a button. The download is o
 
 **Steps:**
 
-1. On the seeded project's form, look at the section under the level-3 heading "Supporting Documents". - expect: A list item with a button named after the seeded document
+1. On the seeded project's form, look at the section under the level-2 heading "Supporting Documents". - expect: A list item with a button named after the seeded document
 2. Click (on a phone, tap) the button with the document's name, waiting for the download. - expect: A download starts with the suggested file name equal to the document's name - expect: The downloaded content is the seeded content - expect: The page stays on the project form at the same address, and no dialog opens

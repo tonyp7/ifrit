@@ -46,5 +46,6 @@
   "Manager": "Manager",
   "Consultant": "Consultant",
   "Billing": "Facturation",
-  "userCount_many": "{{count}} utilisateurs"
+  "userCount_many": "{{count}} utilisateurs",
+  "Password strength": "Robustesse du mot de passe"
 }

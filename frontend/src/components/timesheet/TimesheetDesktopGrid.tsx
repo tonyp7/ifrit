@@ -5,12 +5,14 @@ import { LockServiceLineControl } from "@/components/timesheet/LockServiceLineCo
 import { RemoveServiceLineControl } from "@/components/timesheet/RemoveServiceLineControl";
 import { lockedCellClass, serviceLineBorderColor } from "@/lib/timesheetColors";
 import {
+  formatFullDate,
   formatWeekdayNarrow,
   formatWeekdayShort,
   isToday,
   isWeekend,
   toDayKey,
 } from "@/lib/timesheetDates";
+import { hoursInputName, rowName } from "@/lib/timesheetNames";
 import { cellKey, formatHoursDisplay } from "@/lib/timesheetHours";
 import { shouldShowAddLineHint } from "@/lib/timesheetServiceLines";
 import { cn } from "@/lib/utils";
@@ -114,6 +116,8 @@ export function TimesheetDesktopGrid({
   // width instead of growing to the longest text (356px on Reporting once).
   // Week view keeps its original automatic layout and widths: it already fits.
   const isMonth = periodType === "month";
+  // Written once here for the inputs' names, which every row repeats for every day.
+  const dayLabels = days.map(formatFullDate);
   const dayColWidth = isMonth ? undefined : "min-w-16";
   const firstColWidth = isMonth ? "w-[var(--grid-first)]" : "w-60 min-w-60 max-w-60";
   const lastColWidth = isMonth ? "w-16" : "min-w-20";
@@ -221,6 +225,7 @@ export function TimesheetDesktopGrid({
                     </div>
                     {isFullyLockedInPeriod && onToggleLock && (
                       <LockServiceLineControl
+                        rowName={rowName(t, line)}
                         isFullyLocked={isFullyLockedInPeriod(
                           line.user_id,
                           line.service_line_id,
@@ -233,6 +238,7 @@ export function TimesheetDesktopGrid({
                       onRemoveServiceLine &&
                       onClearAndRemoveServiceLine && (
                         <RemoveServiceLineControl
+                          rowName={rowName(t, line)}
                           hasEntries={hasEntriesInPeriod(line.user_id, line.service_line_id)}
                           hasLockedEntries={hasLockedEntriesInPeriod(
                             line.user_id,
@@ -253,7 +259,7 @@ export function TimesheetDesktopGrid({
                       )}
                   </div>
                 </td>
-                {days.map((day) => {
+                {days.map((day, dayIndex) => {
                   const dayKey = toDayKey(day);
                   const key = cellKey(line.user_id, line.service_line_id, dayKey);
                   const cell = entries[key];
@@ -319,7 +325,7 @@ export function TimesheetDesktopGrid({
                           onCellFocus(line.user_id, line.service_line_id, dayKey);
                           onFocusDay(dayKey);
                         }}
-                        aria-label={t("Hours")}
+                        aria-label={hoursInputName(t, line, dayLabels[dayIndex])}
                         className={cn(
                           "w-full rounded border border-transparent bg-transparent text-center text-sm transition-colors outline-none",
                           dayInputPadding,

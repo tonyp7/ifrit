@@ -63,8 +63,8 @@ vi.mock("@/components/projects/ServiceLinesTable", () => ({ ServiceLinesTable: (
 vi.mock("@/components/projects/BillingMilestonesSection", () => ({
   BillingMilestonesSection: () => null,
 }));
-vi.mock("@/components/projects/ProjectManagersPicker", () => ({
-  ProjectManagersPicker: () => null,
+vi.mock("@/components/projects/PeoplePicker", () => ({
+  PeoplePicker: () => null,
 }));
 // Holds state of its own, so a test can tell whether the page above it was remounted.
 vi.mock("@/components/projects/SupportingDocumentsSection", () => ({

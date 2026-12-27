@@ -153,5 +153,9 @@
   "Value can have at most {{count}} decimals_many": "La valeur peut avoir au plus {{count}} décimales",
   "Search companies…": "Rechercher une société…",
   "No company found.": "Aucune société trouvée.",
-  "First {{count}} shown. Type to narrow the list.": "{{count}} premières affichées. Saisissez du texte pour affiner la liste."
+  "First {{count}} shown. Type to narrow the list.": "{{count}} premières affichées. Saisissez du texte pour affiner la liste.",
+  "Add project reference": "Ajouter une référence de projet",
+  "{{name}}, line {{number}}": "{{name}}, ligne {{number}}",
+  "Add tag to {{file}}": "Ajouter une étiquette à {{file}}",
+  "Remove tag {{tag}} from {{file}}": "Retirer l'étiquette {{tag}} de {{file}}"
 }

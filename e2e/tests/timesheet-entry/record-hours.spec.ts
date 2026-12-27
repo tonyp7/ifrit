@@ -47,10 +47,9 @@ test(
     // 1. Sign in as the consultant and open the timesheet.
     await signIn(page.request, consultant);
     await page.goto("/");
-    await expect(page.getByRole("tab", { name: isMobile ? "Week" : "Month" })).toHaveAttribute(
-      "aria-selected",
-      "true",
-    );
+    await expect(
+      page.getByRole("radio", { name: isMobile ? "Week" : "Month" }),
+    ).toHaveAttribute("aria-checked", "true");
     await expect(visibleText(isMobile ? `Week ${week}` : monthYear)).toBeVisible();
     await expect(visibleText("Total: 0h")).toBeVisible();
     await expect(hint).toBeVisible();

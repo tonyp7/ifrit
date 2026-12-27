@@ -34,7 +34,7 @@ test(
 
     // 1. Sign in.
     await signInWithEnglishLabels(page);
-    await expect(page.getByRole("tab", { name: "Month" })).toBeVisible();
+    await expect(page.getByRole("radio", { name: "Month" })).toBeVisible();
     await expectLanguage(page, "en");
     await expectTheme(page, "light");
 
@@ -73,8 +73,8 @@ test(
     await languages.getByRole("menuitemradio", { name: "Français" }).click();
     await expect(page.getByRole("link", { name: "CRA" })).toBeVisible();
     await expect(page.getByRole("button", { name: "Profil", exact: true })).toBeVisible();
-    await expect(page.getByRole("tab", { name: "Semaine" })).toBeVisible();
-    await expect(page.getByRole("tab", { name: "Mois" })).toBeVisible();
+    await expect(page.getByRole("radio", { name: "Semaine" })).toBeVisible();
+    await expect(page.getByRole("radio", { name: "Mois" })).toBeVisible();
     await expectLanguage(page, "fr");
     expect(await page.evaluate(() => (window as MarkedWindow).marker)).toBe(true);
     await expectTheme(page, "dark");
@@ -96,7 +96,7 @@ test(
     await email.fill(consultant.email);
     await password.fill(consultant.password);
     await signIn.click();
-    await expect(page.getByRole("tab", { name: "Semaine" })).toBeVisible();
+    await expect(page.getByRole("radio", { name: "Semaine" })).toBeVisible();
     await expectLanguage(page, "fr");
     await expectTheme(page, "dark");
 
@@ -109,7 +109,7 @@ test(
     });
     const other = await otherContext.newPage();
     await signInWithEnglishLabels(other);
-    await expect(other.getByRole("tab", { name: "Month" })).toBeVisible();
+    await expect(other.getByRole("radio", { name: "Month" })).toBeVisible();
     await expectTheme(other, "dark");
     await expectLanguage(other, "en");
     await otherContext.close();

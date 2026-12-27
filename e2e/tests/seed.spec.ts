@@ -13,6 +13,6 @@ test(
       "aria-current",
       "page",
     );
-    await expect(page.getByRole("tab", { name: "Month" })).toBeVisible();
+    await expect(page.getByRole("radio", { name: "Month" })).toBeVisible();
   },
 );

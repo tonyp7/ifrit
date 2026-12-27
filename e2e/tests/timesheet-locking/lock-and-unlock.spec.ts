@@ -51,8 +51,8 @@ test(
         // Some day of the month other than today, for the grid only.
         emptyDay: allHours.nth(dayOfMonth === 1 ? 1 : 0),
         disabledDays: row.getByRole("spinbutton", { name: "Hours", disabled: true }),
-        lock: view.getByRole("button", { name: "Lock service line", exact: true }),
-        unlock: view.getByRole("button", { name: "Unlock service line" }),
+        lock: view.getByRole("button", { name: /^Lock service line/ }),
+        unlock: view.getByRole("button", { name: /^Unlock service line/ }),
         remove: view.getByRole("button", { name: "Remove service line" }),
       };
     }

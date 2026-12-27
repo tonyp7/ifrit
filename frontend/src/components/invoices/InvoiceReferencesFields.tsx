@@ -1,3 +1,4 @@
+import { useId } from "react";
 import { Plus, X } from "lucide-react";
 import type { UseFormReturn } from "react-hook-form";
 import { useFieldArray, useWatch } from "react-hook-form";
@@ -32,6 +33,7 @@ interface InvoiceReferencesFieldsProps {
  */
 export function InvoiceReferencesFields({ form, disabled }: InvoiceReferencesFieldsProps) {
   const { t } = useTranslation(["invoices", "projects", "common"]);
+  const fieldId = useId();
   const {
     control,
     register,
@@ -51,11 +53,13 @@ export function InvoiceReferencesFields({ form, disabled }: InvoiceReferencesFie
       {fields.map((field, index) => {
         const row = rows[index] ?? field;
         const rowErrors = errors.references?.[index];
+        const numbered = (name: string) =>
+          t("{{name}}, reference {{number}}", { name, number: index + 1 });
         return (
           <div key={field.id} className="flex flex-wrap items-start gap-2">
             <div className="flex w-full flex-col gap-1 sm:w-44">
-              <Label htmlFor={`reference_kind_${index}`} className="sr-only">
-                {t("Reference")}
+              <Label htmlFor={`${fieldId}-reference_kind_${index}`} className="sr-only">
+                {numbered(t("Reference"))}
               </Label>
               <Select
                 value={row.kind}
@@ -65,7 +69,7 @@ export function InvoiceReferencesFields({ form, disabled }: InvoiceReferencesFie
                   setValue(`references.${index}.options`, [], set);
                 }}
               >
-                <SelectTrigger id={`reference_kind_${index}`}>
+                <SelectTrigger id={`${fieldId}-reference_kind_${index}`}>
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -80,7 +84,7 @@ export function InvoiceReferencesFields({ form, disabled }: InvoiceReferencesFie
             {row.kind === "custom" && (
               <div className="flex w-full flex-col gap-1 sm:w-36">
                 <Input
-                  aria-label={t("Label")}
+                  aria-label={numbered(t("Label"))}
                   placeholder={t("Label")}
                   maxLength={100}
                   aria-invalid={!!rowErrors?.label}
@@ -98,7 +102,10 @@ export function InvoiceReferencesFields({ form, disabled }: InvoiceReferencesFie
                   disabled={disabled}
                   onValueChange={(value) => setValue(`references.${index}.value`, value, set)}
                 >
-                  <SelectTrigger aria-label={t("Value")} aria-invalid={!!rowErrors?.value}>
+                  <SelectTrigger
+                    aria-label={numbered(t("Value"))}
+                    aria-invalid={!!rowErrors?.value}
+                  >
                     <SelectValue placeholder={t("Which one is this invoice for?")} />
                   </SelectTrigger>
                   <SelectContent>
@@ -111,7 +118,7 @@ export function InvoiceReferencesFields({ form, disabled }: InvoiceReferencesFie
                 </Select>
               ) : (
                 <Input
-                  aria-label={t("Value")}
+                  aria-label={numbered(t("Value"))}
                   maxLength={255}
                   aria-invalid={!!rowErrors?.value}
                   {...register(`references.${index}.value`)}
@@ -127,7 +134,7 @@ export function InvoiceReferencesFields({ form, disabled }: InvoiceReferencesFie
                 variant="ghost"
                 size="sm"
                 className="h-9 w-9 p-0"
-                aria-label={t("Remove reference")}
+                aria-label={t("Remove reference {{number}}", { number: index + 1 })}
                 onClick={() => remove(index)}
               >
                 <X className="h-4 w-4" aria-hidden="true" />

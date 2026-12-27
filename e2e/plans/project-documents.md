@@ -25,7 +25,7 @@ Downloading the document is not part of this journey; it has its own plan.
 
 **Steps:**
 
-1. Look at the seeded project's form. - expect: Level-3 heading "Supporting Documents" with button "Upload File..." below it - expect: No button whose name starts with "Delete file"
+1. Look at the seeded project's form. - expect: Level-2 heading "Supporting Documents" with button "Upload File..." below it - expect: No button whose name starts with "Delete file"
 2. Click button "Upload File..." and choose `contract-S.pdf`. - expect: Text "contract-S.pdf uploaded." - expect: A list item with button "Delete file contract-S.pdf", button "contract-S.pdf", the size in bytes (for example "45 B") and button "Add tag" - expect: No button whose name starts with "Remove tag"
 3. In that row click button "Add tag" and click the option "contract" (exact). - expect: The row shows "contract" with button "Remove tag contract" - expect: The picker stays open and no longer offers "contract"
 4. Type `order` in the picker's search field. - expect: The only option is "purchase order"

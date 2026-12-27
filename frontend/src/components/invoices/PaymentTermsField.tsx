@@ -1,3 +1,4 @@
+import { useId } from "react";
 import { useTranslation } from "react-i18next";
 
 import { DueDatePicker } from "@/components/projects/DueDatePicker";
@@ -34,6 +35,7 @@ export function PaymentTermsField({
   disabled,
 }: PaymentTermsFieldProps) {
   const { t } = useTranslation(["invoices"]);
+  const fieldId = useId();
 
   return (
     <fieldset className="flex flex-col gap-2 rounded-md border p-4">
@@ -49,7 +51,7 @@ export function PaymentTermsField({
             })
           }
         >
-          <SelectTrigger id="payment_terms" aria-label={t("Payment terms")}>
+          <SelectTrigger id={`${fieldId}-payment_terms`} aria-label={t("Payment terms")}>
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
@@ -65,7 +67,7 @@ export function PaymentTermsField({
           <p className="text-sm">{dueDate ? formatDueDate(dueDate) : ""}</p>
         ) : (
           <DueDatePicker
-            id="due_date"
+            id={`${fieldId}-due_date`}
             value={dueDate}
             onChange={(value) => onChange({ paymentTerms: null, dueDate: value })}
           />

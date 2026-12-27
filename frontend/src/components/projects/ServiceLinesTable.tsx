@@ -113,8 +113,8 @@ export function ServiceLinesTable({
 
   return (
     <div className="flex flex-col gap-3">
-      <div className="flex items-center justify-between">
-        <h3 className="text-sm font-medium">{t("Service Lines")}</h3>
+      <div className="flex items-center justify-between gap-3">
+        <h2 className="text-sm font-medium">{t("Service Lines")}</h2>
         {!readOnly && (
           <Button
             type="button"
@@ -123,7 +123,7 @@ export function ServiceLinesTable({
             onClick={() => void handleAddClick()}
           >
             <Plus className="mr-2 h-4 w-4" aria-hidden="true" />
-            {t("Add", { ns: "common" })}
+            {t("Add service line")}
           </Button>
         )}
       </div>
@@ -140,7 +140,11 @@ export function ServiceLinesTable({
               <TableHead>{t("Unit price")}</TableHead>
               <TableHead>{t("Value")}</TableHead>
               <TableHead>{t("Consultants")}</TableHead>
-              {!readOnly && <TableHead />}
+              {!readOnly && (
+                <TableHead>
+                  <span className="sr-only">{t("Actions", { ns: "common" })}</span>
+                </TableHead>
+              )}
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -151,7 +155,7 @@ export function ServiceLinesTable({
                 </TableCell>
               </TableRow>
             ) : (
-              serviceLines.map((line) => (
+              serviceLines.map((line, index) => (
                 <TableRow key={line.id} className="relative">
                   <TableCell>
                     {readOnly ? (
@@ -161,7 +165,14 @@ export function ServiceLinesTable({
                       // so assistive technology says what it opens.
                       <RowButton
                         onClick={() => openEdit(line)}
-                        aria-label={line.name ? undefined : t("Edit service line")}
+                        aria-label={
+                          line.name
+                            ? undefined
+                            : t("{{name}}, line {{number}}", {
+                                name: t("Edit service line"),
+                                number: index + 1,
+                              })
+                        }
                       >
                         {line.name || "—"}
                       </RowButton>
@@ -187,7 +198,17 @@ export function ServiceLinesTable({
                           <DropdownMenuTrigger asChild>
                             <Button variant="ghost" size="sm" className="h-8 w-8 p-0">
                               <MoreHorizontal className="h-4 w-4" aria-hidden="true" />
-                              <span className="sr-only">{t("Actions", { ns: "common" })}</span>
+                              <span className="sr-only">
+                                {t("Actions for {{name}}", {
+                                  ns: "common",
+                                  name:
+                                    line.name ??
+                                    t("{{name}}, line {{number}}", {
+                                      name: t("(unnamed service line)", { ns: "timesheet" }),
+                                      number: index + 1,
+                                    }),
+                                })}
+                              </span>
                             </Button>
                           </DropdownMenuTrigger>
                           <DropdownMenuContent align="end">

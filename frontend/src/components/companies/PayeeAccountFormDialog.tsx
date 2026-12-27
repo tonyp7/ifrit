@@ -1,5 +1,5 @@
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, useId } from "react";
 import { useForm, useWatch } from "react-hook-form";
 import { useTranslation } from "react-i18next";
 import { z } from "zod";
@@ -79,6 +79,7 @@ export function PayeeAccountFormDialog({
 }: PayeeAccountFormDialogProps) {
   // `projects` holds the currency names, translated the same way as on the project form.
   const { t } = useTranslation(["company", "common", "projects"]);
+  const fieldId = useId();
   const [formError, setFormError] = useState<string | null>(null);
   const [currencies, setCurrencies] = useState<Currency[]>([]);
 
@@ -203,9 +204,9 @@ export function PayeeAccountFormDialog({
         <form onSubmit={handleSubmit(onSubmit)} className="flex flex-col gap-4">
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div className="flex flex-col gap-2">
-              <Label htmlFor="payment_means_code">{t("Payment means")}</Label>
+              <Label htmlFor={`${fieldId}-payment_means_code`}>{t("Payment means")}</Label>
               <Select value={paymentMeansCode} onValueChange={handlePaymentMeansChange}>
-                <SelectTrigger id="payment_means_code">
+                <SelectTrigger id={`${fieldId}-payment_means_code`}>
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -218,12 +219,12 @@ export function PayeeAccountFormDialog({
               </Select>
             </div>
             <div className="flex flex-col gap-2">
-              <Label htmlFor="account_scheme">{t("Scheme")}</Label>
+              <Label htmlFor={`${fieldId}-account_scheme`}>{t("Scheme")}</Label>
               <Select
                 value={accountScheme}
                 onValueChange={(value) => setValue("account_scheme", value as AccountScheme)}
               >
-                <SelectTrigger id="account_scheme">
+                <SelectTrigger id={`${fieldId}-account_scheme`}>
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -242,11 +243,11 @@ export function PayeeAccountFormDialog({
           </div>
 
           <div className="flex flex-col gap-2">
-            <Label htmlFor="account_identifier">
+            <Label htmlFor={`${fieldId}-account_identifier`}>
               {accountScheme === "iban" ? t("IBAN") : t("Account number")}
             </Label>
             <Input
-              id="account_identifier"
+              id={`${fieldId}-account_identifier`}
               aria-invalid={!!errors.account_identifier}
               maxLength={64}
               {...register("account_identifier")}
@@ -257,20 +258,27 @@ export function PayeeAccountFormDialog({
           </div>
 
           <div className="flex flex-col gap-2">
-            <Label htmlFor="account_name">{t("Account name")}</Label>
-            <Input id="account_name" maxLength={255} {...register("account_name")} />
+            <Label htmlFor={`${fieldId}-account_name`}>{t("Account name")}</Label>
+            <Input
+              id={`${fieldId}-account_name`}
+              maxLength={255}
+              {...register("account_name")}
+            />
           </div>
 
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div className="flex flex-col gap-2">
-              <Label htmlFor="currency_code">{t("Currency")}</Label>
+              <Label htmlFor={`${fieldId}-currency_code`}>{t("Currency")}</Label>
               <Select
                 value={currencyCode}
                 // Radix Select clears to "" when its options re-register after the async
                 // list arrives; there is no "none" option, so "" is never a real choice.
                 onValueChange={(value) => value && setValue("currency_code", value)}
               >
-                <SelectTrigger id="currency_code" aria-invalid={!!errors.currency_code}>
+                <SelectTrigger
+                  id={`${fieldId}-currency_code`}
+                  aria-invalid={!!errors.currency_code}
+                >
                   <SelectValue placeholder={t("Select a currency…")} />
                 </SelectTrigger>
                 <SelectContent>
@@ -291,9 +299,9 @@ export function PayeeAccountFormDialog({
               )}
             </div>
             <div className="flex flex-col gap-2">
-              <Label htmlFor="bic">{t("BIC")}</Label>
+              <Label htmlFor={`${fieldId}-bic`}>{t("BIC")}</Label>
               <Input
-                id="bic"
+                id={`${fieldId}-bic`}
                 maxLength={11}
                 aria-invalid={!!errors.bic}
                 {...register("bic")}
@@ -305,13 +313,12 @@ export function PayeeAccountFormDialog({
           <Separator />
 
           <div className="flex flex-col gap-2">
-            <Label htmlFor="bank_name">{t("Bank name")}</Label>
-            <Input id="bank_name" maxLength={255} {...register("bank_name")} />
+            <Label htmlFor={`${fieldId}-bank_name`}>{t("Bank name")}</Label>
+            <Input id={`${fieldId}-bank_name`} maxLength={255} {...register("bank_name")} />
           </div>
 
           <p className="text-sm font-medium">{t("Bank address")}</p>
           <AddressFields
-            idPrefix="bank_"
             field={(name) => register(`bank_address.${name}`)}
             country={{
               value: bankCountryCode,
@@ -330,11 +337,11 @@ export function PayeeAccountFormDialog({
 
           <div className="flex items-center gap-2">
             <Checkbox
-              id="is_primary"
+              id={`${fieldId}-is_primary`}
               checked={watchedIsPrimary}
               onCheckedChange={(checked) => setValue("is_primary", checked === true)}
             />
-            <Label htmlFor="is_primary">{t("Primary for this currency")}</Label>
+            <Label htmlFor={`${fieldId}-is_primary`}>{t("Primary for this currency")}</Label>
           </div>
 
           {formError && <p className="text-destructive text-sm">{formError}</p>}

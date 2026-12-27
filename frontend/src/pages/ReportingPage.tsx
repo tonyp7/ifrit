@@ -45,7 +45,7 @@ import type {
 // exact same shared grid mechanism My Timesheet uses (see
 // useReportGrid's own comment for how it differs from useTimesheetGrid).
 export function ReportingPage() {
-  const { t } = useTranslation(["timesheet"]);
+  const { t } = useTranslation(["timesheet", "common"]);
 
   const [periodType, setPeriodType] = useState<PeriodType>(defaultPeriodType);
   const [periodDate, setPeriodDate] = useState<Date>(defaultPeriodDate);
@@ -191,6 +191,7 @@ export function ReportingPage() {
 
   return (
     <div className="flex flex-col">
+      <h1 className="sr-only">{t("Reporting", { ns: "common" })}</h1>
       <TimesheetHeader
         periodType={periodType}
         periodDate={periodDate}

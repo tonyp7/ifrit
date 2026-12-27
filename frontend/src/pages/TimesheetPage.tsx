@@ -25,7 +25,7 @@ import { sumHours } from "@/lib/timesheetHours";
 import type { EligibleServiceLine, PeriodType, TimeEntry } from "@/types/timesheet";
 
 export function TimesheetPage() {
-  const { t } = useTranslation(["timesheet"]);
+  const { t } = useTranslation(["timesheet", "common"]);
   const { user } = useAuth();
 
   // Week on mobile, Month on desktop/tablet: a one-time default computed at
@@ -133,6 +133,7 @@ export function TimesheetPage() {
 
   return (
     <div className="flex flex-col">
+      <h1 className="sr-only">{t("Timesheet", { ns: "common" })}</h1>
       <TimesheetHeader
         periodType={periodType}
         periodDate={periodDate}

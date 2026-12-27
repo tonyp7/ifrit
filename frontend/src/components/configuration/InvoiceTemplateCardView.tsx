@@ -1,5 +1,5 @@
 import { Download, Upload } from "lucide-react";
-import { useRef } from "react";
+import { useRef, useId } from "react";
 import { useTranslation } from "react-i18next";
 
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -88,15 +88,19 @@ export function InvoiceTemplateCardView({
   onDownload,
 }: InvoiceTemplateCardViewProps) {
   const { t } = useTranslation(["configuration", "common"]);
+  const cardId = useId();
   const inputRef = useRef<HTMLInputElement>(null);
   const checking = review?.status === "checking";
   const busy = loading || loadFailed || checking || saving || resetting;
   const isDefault = info?.source !== "custom";
 
   return (
-    <Card>
+    // A named group: this card and its neighbour both have a "Reset to default".
+    <Card role="group" aria-labelledby={`${cardId}-title`}>
       <CardHeader>
-        <CardTitle className="text-lg font-medium">{t("Invoice Template")}</CardTitle>
+        <CardTitle id={`${cardId}-title`} className="text-lg font-medium">
+          {t("Invoice Template")}
+        </CardTitle>
         <CardDescription>
           {t(
             "The layout invoice PDFs are made from. Download it, edit it in LibreOffice Writer, and upload it again.",
@@ -201,7 +205,7 @@ export function InvoiceTemplateCardView({
             className="flex flex-col gap-3 rounded-md border p-4"
             aria-label={t("Uploaded template")}
           >
-            <h3 className="text-sm font-medium">{review.fileName}</h3>
+            <h2 className="text-sm font-medium">{review.fileName}</h2>
 
             {review.status === "checking" && (
               <p className="text-muted-foreground flex items-center gap-2 text-sm">

@@ -115,15 +115,15 @@ describe("SupportingDocumentsSectionView", () => {
 
   it("renders each tag as a badge holding a named remove button, then a + Tag button", () => {
     const html = render({ files: [file("b", "signed.pdf", [addendum, contract])] });
-    expect(html).toContain('aria-label="Remove tag addendum"');
-    expect(html).toContain('aria-label="Remove tag contract"');
-    expect(html).toContain('aria-label="Add tag"');
+    expect(html).toContain('aria-label="Remove tag addendum from signed.pdf"');
+    expect(html).toContain('aria-label="Remove tag contract from signed.pdf"');
+    expect(html).toContain('aria-label="Add tag to signed.pdf"');
     // The + Tag button follows the last badge.
-    expect(html.lastIndexOf('aria-label="Remove tag contract"')).toBeLessThan(
-      html.indexOf('aria-label="Add tag"'),
+    expect(html.lastIndexOf('aria-label="Remove tag contract from signed.pdf"')).toBeLessThan(
+      html.indexOf('aria-label="Add tag to signed.pdf"'),
     );
     // Remove buttons are real buttons, so Tab reaches them.
-    expect(html).toMatch(/<button[^>]*aria-label="Remove tag contract"/);
+    expect(html).toMatch(/<button[^>]*aria-label="Remove tag contract from signed.pdf"/);
   });
 
   it("lets the tags wrap below the name on narrow screens", () => {
@@ -150,8 +150,10 @@ describe("SupportingDocumentsSectionView", () => {
   it("disables upload, delete and tag controls on a closed project but keeps downloads live", () => {
     const html = render({ readOnly: true, files: [file("a", "contract.pdf", [contract])] });
     expect(buttonNamed(html, "Delete file contract.pdf")).toContain('disabled=""');
-    expect(buttonNamed(html, "Remove tag contract")).toContain('disabled=""');
-    expect(buttonNamed(html, "Add tag")).toContain('disabled=""');
+    expect(buttonNamed(html, "Remove tag contract from contract.pdf")).toContain(
+      'disabled=""',
+    );
+    expect(buttonNamed(html, "Add tag to contract.pdf")).toContain('disabled=""');
     // The upload button has no label of its own: it is the one carrying the upload icon.
     expect(html).toMatch(
       /<button[^>]*disabled=""[^>]*><svg[^>]*lucide-upload[\s\S]*?Upload File\.\.\./,
@@ -184,9 +186,11 @@ describe("SupportingDocumentsSectionView", () => {
     }
     // The badge holding the remove button, and the span around + Tag.
     expect(html).toMatch(
-      /<div[^>]*relative z-10[^>]*>contract<button[^>]*aria-label="Remove tag contract"/,
+      /<div[^>]*relative z-10[^>]*>contract<button[^>]*aria-label="Remove tag contract from contract.pdf"/,
     );
-    expect(html).toMatch(/<span class="relative z-10"><button[^>]*aria-label="Add tag"/);
+    expect(html).toMatch(
+      /<span class="relative z-10"><button[^>]*aria-label="Add tag to contract.pdf"/,
+    );
     // The download button itself is not raised, or its overlay would sit above the rest.
     expect(downloadButton(html, "contract.pdf")).not.toContain("z-10");
   });

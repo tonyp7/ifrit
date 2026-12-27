@@ -20,7 +20,7 @@ test(
       project.name,
     );
     await expect(
-      page.getByRole("heading", { level: 3, name: "Supporting Documents" }),
+      page.getByRole("heading", { level: 2, name: "Supporting Documents" }),
     ).toBeVisible();
     await expect(page.getByRole("listitem").filter({ has: fileButton })).toBeVisible();
 

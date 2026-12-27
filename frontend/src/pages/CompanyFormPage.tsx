@@ -179,7 +179,9 @@ export function CompanyFormPage() {
     <div className="mx-auto max-w-3xl p-4">
       <Card>
         <CardHeader>
-          <CardTitle>{isNew ? t("New Company") : t("Edit Company")}</CardTitle>
+          <CardTitle>
+            <h1>{isNew ? t("New Company") : t("Edit Company")}</h1>
+          </CardTitle>
         </CardHeader>
         <CardContent>
           {/* One form for the whole card: base fields, then Party Identifiers/Addresses/Payee Accounts

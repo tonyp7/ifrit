@@ -152,5 +152,6 @@
   "Save changes": "Enregistrer les modifications",
   "Couldn't load the information banner settings.": "Impossible de charger les paramètres du bandeau d'information.",
   "Information banner settings saved": "Paramètres du bandeau d'information enregistrés",
-  "Information banner saved": "Bandeau d'information enregistré"
+  "Information banner saved": "Bandeau d'information enregistré",
+  "{{name}}, part {{number}}": "{{name}}, partie {{number}}"
 }

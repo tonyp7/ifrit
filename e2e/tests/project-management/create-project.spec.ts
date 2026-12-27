@@ -105,15 +105,12 @@ test(
     await expect(totalValue).toHaveText("0.00 EUR");
 
     // 5. Add a service line.
-    // The sections have no accessible name to tell their "Add" buttons apart, so this one is
-    // picked by position. The heading order is what makes that position reliable, and the
-    // dialog's title confirms which button was pressed.
-    await expect(page.getByRole("heading", { level: 3 })).toHaveText([
+    await expect(page.getByRole("heading", { level: 2 })).toHaveText([
       "Project References",
       "Service Lines",
       "Supporting Documents",
     ]);
-    await page.getByRole("button", { name: "Add", exact: true }).nth(1).click();
+    await page.getByRole("button", { name: "Add service line" }).click();
     const lineDialog = page.getByRole("dialog", { name: "Add service line" });
     await expect(lineDialog.getByRole("combobox", { name: "Unit" })).toHaveText("Hours");
 
