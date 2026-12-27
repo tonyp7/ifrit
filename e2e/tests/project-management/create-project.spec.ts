@@ -56,6 +56,9 @@ test(
       await expect(moreCompanies).toBeVisible();
       await companySearch.fill(name);
       await page.getByRole("option", { name }).click();
+      // The list is still in the page while it fades out, and the next company's list has a
+      // search field of the same name.
+      await expect(companySearch).toBeHidden();
       await expect(box).toHaveText(name);
     }
 
