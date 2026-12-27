@@ -1,9 +1,9 @@
+import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
 
 import { AddServiceLineSelect } from "@/components/timesheet/AddServiceLineSelect";
-import { LockServiceLineControl } from "@/components/timesheet/LockServiceLineControl";
-import { RemoveServiceLineControl } from "@/components/timesheet/RemoveServiceLineControl";
-import { lockedCellClass, serviceLineBorderColor } from "@/lib/timesheetColors";
+import { TimesheetDesktopGridRow } from "@/components/timesheet/TimesheetDesktopGridRow";
+import { useStableCallback } from "@/hooks/useStableCallback";
 import {
   formatFullDate,
   formatWeekdayNarrow,
@@ -12,8 +12,7 @@ import {
   isWeekend,
   toDayKey,
 } from "@/lib/timesheetDates";
-import { hoursInputName, rowName } from "@/lib/timesheetNames";
-import { cellKey, formatHoursDisplay } from "@/lib/timesheetHours";
+import { formatHoursDisplay } from "@/lib/timesheetHours";
 import { shouldShowAddLineHint } from "@/lib/timesheetServiceLines";
 import { cn } from "@/lib/utils";
 import type {
@@ -101,6 +100,24 @@ export function TimesheetDesktopGrid({
 }: TimesheetDesktopGridProps) {
   const { t } = useTranslation(["timesheet"]);
 
+  // The callers' handlers are new functions on every render, which would redraw every row.
+  const handleCellChange = useStableCallback(onCellChange);
+  const handleCellFocus = useStableCallback(onCellFocus);
+  const handleCellBlur = useStableCallback(onCellBlur);
+  const handleFocusDay = useStableCallback(onFocusDay);
+  const handleToggleLock = useStableCallback(
+    (userId: string, serviceLineId: string) =>
+      onToggleLock?.(userId, serviceLineId) ?? Promise.resolve(),
+  );
+  const handleRemove = useStableCallback((userId: string, serviceLineId: string) =>
+    onRemoveServiceLine?.(userId, serviceLineId),
+  );
+  const handleClearAndRemove = useStableCallback(
+    (userId: string, serviceLineId: string) =>
+      onClearAndRemoveServiceLine?.(userId, serviceLineId) ?? Promise.resolve(),
+  );
+  const canRemove = onRemoveServiceLine && onClearAndRemoveServiceLine;
+
   // Month view crams up to 31 day columns into the same viewport Week view only needs
   // 7 for, so it sizes its columns differently: the table is `table-fixed`, the first
   // and Total columns have set widths and the day columns (no width of their own) split
@@ -116,8 +133,11 @@ export function TimesheetDesktopGrid({
   // width instead of growing to the longest text (356px on Reporting once).
   // Week view keeps its original automatic layout and widths: it already fits.
   const isMonth = periodType === "month";
-  // Written once here for the inputs' names, which every row repeats for every day.
-  const dayLabels = days.map(formatFullDate);
+  // Written once here for the inputs' names, which every row repeats for every day. Kept as the
+  // same array until the text itself changes (another period or language), since a new one
+  // would redraw every row.
+  const dayLabelText = days.map(formatFullDate).join("\n");
+  const dayLabels = useMemo(() => dayLabelText.split("\n"), [dayLabelText]);
   const dayColWidth = isMonth ? undefined : "min-w-16";
   const firstColWidth = isMonth ? "w-[var(--grid-first)]" : "w-60 min-w-60 max-w-60";
   const lastColWidth = isMonth ? "w-16" : "min-w-20";
@@ -127,8 +147,6 @@ export function TimesheetDesktopGrid({
   // padding per side and none on the input, leaving 30px; vertical padding is unchanged
   // so the rows keep their height.
   const dayHeadPadding = isMonth ? "px-1 py-2" : "p-2";
-  const dayCellPadding = isMonth ? "px-0.5 py-1" : "p-1";
-  const dayInputPadding = isMonth ? "px-0 py-1" : "p-1";
   const dayTotalPadding = isMonth ? "px-0.5 py-2" : "p-2";
 
   return (
@@ -192,182 +210,41 @@ export function TimesheetDesktopGrid({
           </thead>
           <tbody>
             {serviceLines.map((line, index) => (
-              <tr key={`${line.user_id}__${line.service_line_id}`}>
-                <td
-                  className={cn(
-                    "bg-background sticky left-0 z-10 border-r border-b border-l-4 p-2",
-                    firstColWidth,
-                    serviceLineBorderColor(index),
-                  )}
-                >
-                  <div className="flex items-center gap-2">
-                    <div className="min-w-0 flex-1">
-                      <p className="truncate font-medium" title={line.project_name}>
-                        {line.project_name}
-                      </p>
-                      <p
-                        className="text-muted-foreground truncate text-xs"
-                        title={line.service_line_name ?? t("(unnamed service line)")}
-                      >
-                        {line.service_line_name ?? t("(unnamed service line)")}
-                      </p>
-                      {/* Reporting only: a row here can belong to any consultant,
-                          not just one implicit owner, so the label needs a third
-                          line to disambiguate. */}
-                      {line.consultant_name && (
-                        <p
-                          className="text-muted-foreground truncate text-xs"
-                          title={line.consultant_name}
-                        >
-                          {line.consultant_name}
-                        </p>
-                      )}
-                    </div>
-                    {isFullyLockedInPeriod && onToggleLock && (
-                      <LockServiceLineControl
-                        rowName={rowName(t, line)}
-                        isFullyLocked={isFullyLockedInPeriod(
-                          line.user_id,
-                          line.service_line_id,
-                        )}
-                        onToggle={() => onToggleLock(line.user_id, line.service_line_id)}
-                      />
-                    )}
-                    {hasEntriesInPeriod &&
-                      hasLockedEntriesInPeriod &&
-                      onRemoveServiceLine &&
-                      onClearAndRemoveServiceLine && (
-                        <RemoveServiceLineControl
-                          rowName={rowName(t, line)}
-                          hasEntries={hasEntriesInPeriod(line.user_id, line.service_line_id)}
-                          hasLockedEntries={hasLockedEntriesInPeriod(
-                            line.user_id,
-                            line.service_line_id,
-                          )}
-                          isUnassigned={isUnassignedInPeriod(
-                            line.user_id,
-                            line.service_line_id,
-                          )}
-                          periodLabel={periodLabel}
-                          onRemove={() =>
-                            onRemoveServiceLine(line.user_id, line.service_line_id)
-                          }
-                          onConfirmedClear={() =>
-                            onClearAndRemoveServiceLine(line.user_id, line.service_line_id)
-                          }
-                        />
-                      )}
-                  </div>
-                </td>
-                {days.map((day, dayIndex) => {
-                  const dayKey = toDayKey(day);
-                  const key = cellKey(line.user_id, line.service_line_id, dayKey);
-                  const cell = entries[key];
-                  const locked = cell?.is_locked ?? false;
-                  const unassigned =
-                    !locked && isUnassignedInPeriod(line.user_id, line.service_line_id);
-                  const weekend = isWeekend(day);
-                  // Resolved to a single class, not left as several `cn()` entries that
-                  // could combine: `cn()`/`tailwind-merge` treats same-property
-                  // background-color utilities as conflicting and silently drops all but
-                  // the last one, so e.g. `isWeekend && "bg-muted/40"` plus
-                  // `locked && "bg-slate-200"` on the same weekend+locked cell would only
-                  // ever render the slate, losing the weekend shading entirely. Each branch
-                  // here already bakes the weekend variant in, so there's nothing left to
-                  // merge/collide. Locked still wins over unassigned if both apply.
-                  const backgroundClass = locked
-                    ? lockedCellClass(weekend)
-                    : unassigned
-                      ? weekend
-                        ? "bg-muted/80"
-                        : "bg-muted/60"
-                      : weekend
-                        ? "bg-muted/40"
-                        : undefined;
-                  return (
-                    <td
-                      key={dayKey}
-                      className={cn("border-b text-center", dayCellPadding, backgroundClass)}
-                    >
-                      <input
-                        type="number"
-                        step={0.5}
-                        min={0}
-                        max={24}
-                        inputMode="decimal"
-                        disabled={locked || unassigned}
-                        title={
-                          unassigned
-                            ? (unassignedTooltip?.(line.user_id, line.service_line_id) ??
-                              t(
-                                "This consultant is no longer assigned to this service line: read-only.",
-                              ))
-                            : undefined
-                        }
-                        value={cell?.hours ?? ""}
-                        onChange={(e) =>
-                          onCellChange(
-                            line.user_id,
-                            line.service_line_id,
-                            dayKey,
-                            e.target.value,
-                          )
-                        }
-                        onBlur={(e) =>
-                          onCellBlur(
-                            line.user_id,
-                            line.service_line_id,
-                            dayKey,
-                            e.currentTarget.validity.badInput,
-                          )
-                        }
-                        onFocus={() => {
-                          onCellFocus(line.user_id, line.service_line_id, dayKey);
-                          onFocusDay(dayKey);
-                        }}
-                        aria-label={hoursInputName(t, line, dayLabels[dayIndex])}
-                        className={cn(
-                          "w-full rounded border border-transparent bg-transparent text-center text-sm transition-colors outline-none",
-                          dayInputPadding,
-                          // At-rest + hover affordance for editable cells only (see
-                          // conversation before this change): reuses this project's
-                          // own tokens: bg-muted is already used for weekend shading
-                          // in this same grid, hover:bg-secondary/50 is the exact
-                          // convention TableRow (ui/table.tsx) already uses elsewhere.
-                          // `enabled:` scopes both so a locked cell stays visually
-                          // flat, distinguishing editable from locked at a glance.
-                          "enabled:bg-muted/20 enabled:hover:bg-secondary/50",
-                          // `!` (important) here isn't decorative: without it, focus
-                          // loses to the enabled:* rules above on equal specificity
-                          // (Tailwind sorts `enabled:` after `focus:` in its generated
-                          // cascade), so a focused cell would silently keep showing
-                          // the at-rest/hover tint instead of the intended solid
-                          // focus background. Confirmed via computed styles before
-                          // adding this.
-                          "focus:!border-input focus:!bg-background",
-                          // Matches ui/input.tsx's own disabled convention
-                          // (cursor-not-allowed + opacity-50) rather than a
-                          // one-off treatment.
-                          "disabled:cursor-not-allowed disabled:opacity-50",
-                          "[appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none",
-                        )}
-                      />
-                    </td>
-                  );
-                })}
-                <td
-                  className={cn(
-                    "bg-background sticky right-0 z-10 border-b border-l p-2 text-right font-medium",
-                    lastColWidth,
-                  )}
-                >
-                  {t("{{hours}}h", {
-                    hours: formatHoursDisplay(
-                      serviceLineTotal(line.user_id, line.service_line_id),
-                    ),
-                  })}
-                </td>
-              </tr>
+              <TimesheetDesktopGridRow
+                key={`${line.user_id}__${line.service_line_id}`}
+                line={line}
+                index={index}
+                isMonth={isMonth}
+                days={days}
+                dayLabels={dayLabels}
+                entries={entries}
+                total={serviceLineTotal(line.user_id, line.service_line_id)}
+                isUnassigned={isUnassignedInPeriod(line.user_id, line.service_line_id)}
+                unassignedTitle={unassignedTooltip?.(line.user_id, line.service_line_id)}
+                isFullyLocked={
+                  onToggleLock
+                    ? isFullyLockedInPeriod?.(line.user_id, line.service_line_id)
+                    : undefined
+                }
+                hasEntries={
+                  canRemove
+                    ? hasEntriesInPeriod?.(line.user_id, line.service_line_id)
+                    : undefined
+                }
+                hasLockedEntries={
+                  canRemove
+                    ? hasLockedEntriesInPeriod?.(line.user_id, line.service_line_id)
+                    : undefined
+                }
+                periodLabel={periodLabel}
+                onCellChange={handleCellChange}
+                onCellFocus={handleCellFocus}
+                onCellBlur={handleCellBlur}
+                onFocusDay={handleFocusDay}
+                onToggleLock={handleToggleLock}
+                onRemoveServiceLine={handleRemove}
+                onClearAndRemoveServiceLine={handleClearAndRemove}
+              />
             ))}
           </tbody>
           <tfoot>
