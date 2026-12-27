@@ -62,18 +62,84 @@ The project combobox lists every invoiceable project (no paging); pick the seede
 10. In that row click button "Actions".
     - expect: Menu with menuitems "View", "Duplicate" and "Download PDF"; no "Delete"
 
-#### 1.2. Open a draft from the list
+---
 
-**File:** `e2e/tests/invoicing/open-draft.spec.ts`
+Scenarios 1.2 to 1.5: desktop only. Status: checked against the running app. Dates are worked out from today in UTC, never written in.
 
-Desktop and phone. `@smoke @phone`. Preconditions: a billable engagement and a draft of one line made through the API (`createDraftInvoice`), signed in as a new account with role billing.
+A click that follows a drag can be lost for a moment to the drag library, so in 1.4 those clicks are repeated until they take.
 
-A draft has no number, so the link in its Number cell has no text and measures nothing; its overlay covers the row. Click the row: a click aimed at the link is refused as not visible.
+#### 1.2. Find invoices in the list
+
+**File:** `e2e/tests/invoicing/invoice-list.spec.ts`, `@smoke`
+
+Preconditions: a billable engagement with project P; two drafts on P through the API (one `net_30`, one with a fixed due date) with lines of different descriptions, and one draft on a second project Q; 51 further drafts, so that the list has a second page. A billing account, and an account with roles administrator and manager.
 
 **Steps:**
 
-1. On `/invoices`, fill textbox "Search invoices…" with the seeded project's name.
-   - expect: The row holding the link "Edit invoice for <project name>" has an empty first cell
-2. Click that row.
-   - expect: The address is `/invoices/<id of the draft>`
-   - expect: Level-1 heading "Edit invoice"
+1. Signed out, open `/invoices`. - expect: `/login`
+2. Sign in as the administrator and manager and open `/invoices`. - expect: `/`
+3. Sign in as billing, open `/invoices`, choose "Next", then search for P's name. - expect: Page 1 of the matches: P's two drafts
+4. Look at a draft's row. - expect: An empty Number cell whose link is named "Edit invoice for P"
+5. Open "Columns" and tick "Issued" and "Due". - expect: Both columns after "Total"; the menu stays open; the list is not requested again
+6. Look at the `net_30` draft's Due cell. - expect: "Net 30"
+7. Clear the search, and choose Q in the project filter. - expect: Only Q's draft
+8. Search for text that nothing contains. - expect: The empty state
+9. Leave for another screen and come back. - expect: "Issued" and "Due" are hidden
+10. Open a draft row's menu. - expect: "Edit", "Duplicate", a separator, "Delete"
+11. Close the menu and click the row, not the link (it has no size). - expect: The draft's address and heading "Edit invoice"
+
+#### 1.3. Prepare a draft from a project
+
+**File:** `e2e/tests/invoicing/prepare-draft.spec.ts`
+
+Preconditions: project T (Time & Material) between a vendor with three addresses (registered, bill-to, postal) and EUR and USD payee accounts, and a client with legal and trading names; three service lines, two with hours last month and one with none, and hours this month on one. Project F (Fixed Price) between other companies with a milestone "Phase 1" already on an issued invoice. A billing account.
+
+**Steps:**
+
+1. Choose "New" on `/invoices` and pick T. - expect: Five numbered sections: Project, References, Parties, Payment, Line items; the Generate line items group comes before the lines table
+2. Look at the parties and payment. - expect: Bill To's name is the client's trading name; the "No due date" warning is shown
+3. Pick the vendor's postal address for Bill From. - expect: The fields show the postal address
+4. Pick the USD payee account and change its account name. - expect: The fields hold the USD details with the new name; the company's account, read through the API, is unchanged
+5. Choose "Net 30", then pick a date in the date picker. - expect: The preset is cleared and the helper reads "Fixed date"
+6. Look at the billing panel. - expect: All three lines selected, "Last month" pressed, no period on the draft
+7. Choose "This week", then "Save draft". - expect: The saved draft, read through the API, has no period
+8. Change the end of the panel's date range. - expect: No preset is pressed
+9. Choose "Last month" and generate. - expect: Two lines; a note names the line without hours; the period is last month, and the first Information item reads "The invoice Billed For will be labelled as: <last month>"
+10. Edit one line's description, add a line "Travel", choose "This month" and generate. - expect: No confirmation; the earlier lines unchanged and in place, the new ones after them; the period is this month
+11. Select only lines with hours last month, choose "Last month", generate. - expect: The earlier note about the line without hours is gone
+12. Pick F as the project and choose "Cancel". - expect: Everything stays
+13. Pick F again and confirm. - expect: The lines are cleared; parties, payee account and references are F's
+14. Look at the milestone checklist. - expect: "Phase 1" is listed with no hint that it was invoiced
+
+#### 1.4. Work on lines and taxes
+
+**File:** `e2e/tests/invoicing/lines-and-taxes.spec.ts`
+
+Preconditions: a billable engagement with a saved draft of three lines and a 5 % tax row, made through the API; hours logged last month. A billing account.
+
+**Steps:**
+
+1. Open the draft. - expect: "Edit invoice" with the saved lines, tax and totals
+2. Delete two lines, set the remaining description to "Custom Invoice Line" and add a line "Travel". - expect: The Billed For item reads "... Custom Invoice Line, Travel"
+3. Drag the second line above the first and choose "Close" without saving; reopen. - expect: The saved order
+4. Move the first line down with the keyboard (focus its grip, Space, arrow down, Space). - expect: It is second
+5. Add a third line and drag it to the top, then "Save draft" and reload. - expect: It is first
+6. Add a tax row, type "Eco levy" as its label and 100.00 as its amount. - expect: The label is "Eco levy"; the amount is marked as set by hand
+7. Choose the action that calculates from the rate again, with a rate of 1. - expect: The marker is gone and the amount follows the rate
+8. Note the 5 % amount, then generate lines. - expect: The 5 % amount follows the new subtotal
+9. Note every amount, the subtotal and total; "Save draft" and reload. - expect: The same figures
+
+#### 1.5. What happens to an invoice once others act
+
+**File:** `e2e/tests/invoicing/after-issue.spec.ts`
+
+Preconditions: three billable engagements, with drafts made through the API. A billing account.
+
+**Steps:**
+
+1. On a new invoice pick project A, type a line, then close A through the API and choose "Save draft". - expect: The reason is shown and the typed line is still there
+2. Reopen A through the API. Open a draft of B after closing B through the API. - expect: Banner "This invoice cannot be issued because its project is not Active."; "Issue" disabled; "Save draft" works
+3. Reopen B, reload and issue. - expect: It is issued: heading with its number, badge "Issued", no Generate line items group and no Information section
+4. Open a draft of C, issue it through the API, then choose "Save draft". - expect: "Only a draft invoice can be changed or deleted"; the form shows the issued invoice, read-only
+5. On the list, filtered to C, open a second draft's menu after issuing it through the API, choose "Delete" and confirm. - expect: The reason is shown, the confirmation closes, and the row shows "Issued"
+6. Delete a third draft from its row menu and confirm. - expect: It leaves the list, and reading it through the API gives 404
