@@ -1,20 +1,34 @@
+import type { Locator } from "@playwright/test";
+
 import { expect, test } from "../../fixtures";
 import { signIn } from "../../fixtures/accounts";
 import { createCompany, uniqueSuffix } from "../../fixtures/data";
 
-// Known failure: the form's Vendor and Client lists hold only the first 50 companies by name and
-// cannot be searched, so the companies this test creates are unreachable on a fuller database.
-test.fixme(
+test(
   "create a project with a project manager and a service line, and find it in the list",
   { tag: ["@smoke"] },
   async ({ page, adminApi, newAccount }) => {
-    const client = await createCompany(adminApi);
-    const vendor = await createCompany(adminApi, { vendor: true });
+    const suffix = uniqueSuffix();
+    // A full page of vendors that sort ahead of this test's own two companies, so that both can
+    // only be reached by searching. They sort after the "E2E …" companies of other tests, which
+    // they therefore push nowhere.
+    await Promise.all(
+      Array.from({ length: 50 }, (_, index) =>
+        createCompany(adminApi, {
+          vendor: true,
+          name: `Journey Filler ${suffix} ${index}`,
+        }),
+      ),
+    );
+    const client = await createCompany(adminApi, { name: `Journey Own Client ${suffix}` });
+    const vendor = await createCompany(adminApi, {
+      vendor: true,
+      name: `Journey Own Vendor ${suffix}`,
+    });
     const manager = await newAccount(["manager"]);
     const consultant = await newAccount(["consultant"]);
     await signIn(page.request, manager);
 
-    const suffix = uniqueSuffix();
     const projectName = `E2E Project ${suffix}`;
     const lineName = `E2E Line ${suffix}`;
 
@@ -34,6 +48,19 @@ test.fixme(
     // The search field of an open multi-select has no accessible name.
     const pickerSearch = page.getByRole("combobox", { expanded: true });
     const lineRow = page.getByRole("row").filter({ hasText: lineName });
+    const companySearch = page.getByRole("combobox", { name: "Search companies…" });
+    const moreCompanies = page.getByText("First 50 shown. Type to narrow the list.");
+
+    async function chooseCompany(box: Locator, name: string) {
+      await box.click();
+      await expect(moreCompanies).toBeVisible();
+      await companySearch.fill(name);
+      await page.getByRole("option", { name }).click();
+      // The list is still in the page while it fades out, and the next company's list has a
+      // search field of the same name.
+      await expect(companySearch).toBeHidden();
+      await expect(box).toHaveText(name);
+    }
 
     async function expectLineRow() {
       for (const value of ["10", "Days", "800.00", "8,000.00", consultant.fullName]) {
@@ -52,12 +79,8 @@ test.fixme(
 
     // 2. Fill in the project.
     await nameBox.fill(projectName);
-    await vendorBox.click();
-    await page.getByRole("option", { name: vendor.name }).click();
-    await expect(vendorBox).toHaveText(vendor.name);
-    await clientBox.click();
-    await page.getByRole("option", { name: client.name }).click();
-    await expect(clientBox).toHaveText(client.name);
+    await chooseCompany(vendorBox, vendor.name);
+    await chooseCompany(clientBox, client.name);
     await currencyBox.click();
     await page.getByRole("option", { name: "Euro (EUR)" }).click();
     await expect(currencyBox).toHaveText("Euro (EUR)");

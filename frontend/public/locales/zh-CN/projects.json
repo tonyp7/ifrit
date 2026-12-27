@@ -146,5 +146,8 @@
   "Delete this reference?": "删除此参考号？",
   "This reference will be permanently removed. This can't be undone.": "此参考号将被永久删除，此操作无法撤销。",
   "{{name}} is no longer over a reference.": "“{{name}}”不再位于任何参考号上方。",
-  "To pick up a reference, press Space or Enter. Use the arrow keys to move it, Space or Enter to drop it, or Escape to cancel.": "要拾取参考号，请按空格键或回车键。使用方向键移动，按空格键或回车键放下，按 Esc 键取消。"
+  "To pick up a reference, press Space or Enter. Use the arrow keys to move it, Space or Enter to drop it, or Escape to cancel.": "要拾取参考号，请按空格键或回车键。使用方向键移动，按空格键或回车键放下，按 Esc 键取消。",
+  "Search companies…": "搜索公司…",
+  "No company found.": "未找到公司。",
+  "First {{count}} shown. Type to narrow the list.": "仅显示前 {{count}} 个。请输入内容以缩小范围。"
 }

@@ -149,5 +149,8 @@
   "Delete this reference?": "Delete this reference?",
   "This reference will be permanently removed. This can't be undone.": "This reference will be permanently removed. This can't be undone.",
   "{{name}} is no longer over a reference.": "{{name}} is no longer over a reference.",
-  "To pick up a reference, press Space or Enter. Use the arrow keys to move it, Space or Enter to drop it, or Escape to cancel.": "To pick up a reference, press Space or Enter. Use the arrow keys to move it, Space or Enter to drop it, or Escape to cancel."
+  "To pick up a reference, press Space or Enter. Use the arrow keys to move it, Space or Enter to drop it, or Escape to cancel.": "To pick up a reference, press Space or Enter. Use the arrow keys to move it, Space or Enter to drop it, or Escape to cancel.",
+  "Search companies…": "Search companies…",
+  "No company found.": "No company found.",
+  "First {{count}} shown. Type to narrow the list.": "First {{count}} shown. Type to narrow the list."
 }

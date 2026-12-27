@@ -27,9 +27,11 @@ export interface Named {
 /** Needs an administrator's session. */
 export async function createCompany(
   api: APIRequestContext,
-  { vendor = false }: { vendor?: boolean } = {},
+  {
+    vendor = false,
+    name = `E2E ${vendor ? "Vendor" : "Client"} ${uniqueSuffix()}`,
+  }: { vendor?: boolean; name?: string } = {},
 ): Promise<Named> {
-  const name = `E2E ${vendor ? "Vendor" : "Client"} ${uniqueSuffix()}`;
   const company = await created<{ id: string }>(
     await api.post("/api/companies", {
       data: { legal_name: name, country_of_registration: "BE", is_vendor: vendor },

@@ -7,10 +7,10 @@ import { toast } from "sonner";
 import { z } from "zod";
 
 import { ApiError } from "@/api/client";
-import { listCompanies } from "@/api/companies";
 import { listCurrencies } from "@/api/currencies";
 import { createProject, getProject, updateProject } from "@/api/projects";
 import { BillingMilestonesSection } from "@/components/projects/BillingMilestonesSection";
+import { CompanyPicker, type PickedCompany } from "@/components/projects/CompanyPicker";
 import { ProjectManagersPicker } from "@/components/projects/ProjectManagersPicker";
 import { ProjectReferencesSection } from "@/components/projects/ProjectReferencesSection";
 import { ServiceLinesTable } from "@/components/projects/ServiceLinesTable";
@@ -40,7 +40,6 @@ import { Separator } from "@/components/ui/separator";
 import { Spinner } from "@/components/ui/spinner";
 import { typeChangeNeedsConfirmation } from "@/lib/billingMilestones";
 import { formatMoney } from "@/lib/format";
-import type { CompanyListItem } from "@/types/company";
 import type { Currency } from "@/types/currency";
 import {
   PROJECT_TYPE_LABELS,
@@ -74,8 +73,10 @@ export function ProjectFormPage() {
   const { t } = useTranslation(["projects", "common"]);
 
   const [project, setProject] = useState<ProjectDetail | null>(null);
-  const [vendors, setVendors] = useState<CompanyListItem[]>([]);
-  const [clients, setClients] = useState<CompanyListItem[]>([]);
+  // Companies picked on this page, kept for their names: the form holds only their ids.
+  const [picked, setPicked] = useState<Partial<Record<"vendor" | "client", PickedCompany>>>(
+    {},
+  );
   const [currencies, setCurrencies] = useState<Currency[]>([]);
   // What the server said when the record could not be loaded, or null to use the generic
   // message. Kept as data rather than a translated string so the load effect below does not
@@ -129,12 +130,6 @@ export function ProjectFormPage() {
   const status = useWatch({ control, name: "status" });
 
   useEffect(() => {
-    listCompanies({ is_vendor: true })
-      .then((r) => setVendors(r.items))
-      .catch(() => setVendors([]));
-    listCompanies({})
-      .then((r) => setClients(r.items))
-      .catch(() => setClients([]));
     listCurrencies()
       .then(setCurrencies)
       .catch(() => setCurrencies([]));
@@ -298,19 +293,35 @@ export function ProjectFormPage() {
   }
 
   /**
-   * `onValueChange` for the selects whose options load asynchronously (vendor, client,
-   * currency). Radix Select mirrors its value into a hidden native `<select>`; when the
-   * options re-register (e.g. the async list arriving after `reset()` already set the
-   * value), the native `<select>` briefly has no matching option, snaps to "" and fires a
-   * change event: which would otherwise clear the form value we just loaded. These
-   * selects have no "clear" option, so an empty value is never a real user choice.
+   * What the `side` picker shows for the form's company: the one picked here, or else the
+   * one the loaded project names.
    */
-  function handleSelectChange(
-    field: "vendor_company_id" | "client_company_id" | "invoicing_currency",
-  ) {
-    return (value: string) => {
-      if (value) setValue(field, value);
+  function selectedCompany(side: "vendor" | "client", id: string): PickedCompany | null {
+    if (picked[side]?.id === id) return picked[side];
+    if (!project || project[`${side}_company_id`] !== id) return null;
+    const name = project[`${side}_company_name`] ?? "";
+    return {
+      id,
+      name:
+        project[`${side}_company_is_active`] === false
+          ? t("{{name}} (inactive)", { name })
+          : name,
     };
+  }
+
+  function handleCompanySelect(side: "vendor" | "client", company: PickedCompany) {
+    setPicked((previous) => ({ ...previous, [side]: company }));
+    setValue(`${side}_company_id`, company.id);
+  }
+
+  /**
+   * Radix Select mirrors its value into a hidden native `<select>`; when the currencies
+   * arrive after `reset()` already set the value, the native `<select>` briefly has no
+   * matching option, snaps to "" and fires a change event: which would otherwise clear the
+   * value just loaded. There is no "clear" option, so an empty value is never a user choice.
+   */
+  function handleCurrencyChange(value: string) {
+    if (value) setValue("invoicing_currency", value);
   }
 
   function handleManagersChange(next: ProjectManager[]) {
@@ -359,31 +370,15 @@ export function ProjectFormPage() {
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <Field data-invalid={!!errors.vendor_company_id || vendorInactive}>
                   <FieldLabel htmlFor="vendor_company_id">{t("Vendor")}</FieldLabel>
-                  <Select
+                  <CompanyPicker
+                    id="vendor_company_id"
+                    placeholder={t("Select a vendor…")}
+                    selected={selectedCompany("vendor", vendorId)}
+                    onSelect={(company) => handleCompanySelect("vendor", company)}
+                    vendorOnly
                     disabled={isReadOnly}
-                    value={vendorId}
-                    onValueChange={handleSelectChange("vendor_company_id")}
-                  >
-                    <SelectTrigger
-                      id="vendor_company_id"
-                      aria-invalid={!!errors.vendor_company_id}
-                    >
-                      <SelectValue placeholder={t("Select a vendor…")} />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {project?.vendor_company_is_active === false &&
-                        project.vendor_company_id && (
-                          <SelectItem value={project.vendor_company_id} disabled>
-                            {t("{{name}} (inactive)", { name: project.vendor_company_name })}
-                          </SelectItem>
-                        )}
-                      {vendors.map((company) => (
-                        <SelectItem key={company.id} value={company.id}>
-                          {company.legal_name}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
+                    invalid={!!errors.vendor_company_id}
+                  />
                   <FieldError
                     errors={
                       errors.vendor_company_id
@@ -402,31 +397,15 @@ export function ProjectFormPage() {
                 </Field>
                 <Field data-invalid={!!errors.client_company_id || clientInactive}>
                   <FieldLabel htmlFor="client_company_id">{t("Client")}</FieldLabel>
-                  <Select
+                  <CompanyPicker
+                    id="client_company_id"
+                    placeholder={t("Select a client…")}
+                    selected={selectedCompany("client", clientId)}
+                    onSelect={(company) => handleCompanySelect("client", company)}
+
                     disabled={isReadOnly}
-                    value={clientId}
-                    onValueChange={handleSelectChange("client_company_id")}
-                  >
-                    <SelectTrigger
-                      id="client_company_id"
-                      aria-invalid={!!errors.client_company_id}
-                    >
-                      <SelectValue placeholder={t("Select a client…")} />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {project?.client_company_is_active === false &&
-                        project.client_company_id && (
-                          <SelectItem value={project.client_company_id} disabled>
-                            {t("{{name}} (inactive)", { name: project.client_company_name })}
-                          </SelectItem>
-                        )}
-                      {clients.map((company) => (
-                        <SelectItem key={company.id} value={company.id}>
-                          {company.legal_name}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
+                    invalid={!!errors.client_company_id}
+                  />
                   <FieldError
                     errors={
                       errors.client_company_id
@@ -453,7 +432,7 @@ export function ProjectFormPage() {
                   <Select
                     disabled={isReadOnly}
                     value={currencyCode}
-                    onValueChange={handleSelectChange("invoicing_currency")}
+                    onValueChange={handleCurrencyChange}
                   >
                     <SelectTrigger
                       id="invoicing_currency"
