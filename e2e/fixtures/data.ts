@@ -30,11 +30,17 @@ export async function createCompany(
   {
     vendor = false,
     name = `E2E ${vendor ? "Vendor" : "Client"} ${uniqueSuffix()}`,
-  }: { vendor?: boolean; name?: string } = {},
+    tradingName,
+  }: { vendor?: boolean; name?: string; tradingName?: string } = {},
 ): Promise<Named> {
   const company = await created<{ id: string }>(
     await api.post("/api/companies", {
-      data: { legal_name: name, country_of_registration: "BE", is_vendor: vendor },
+      data: {
+        legal_name: name,
+        trading_name: tradingName,
+        country_of_registration: "BE",
+        is_vendor: vendor,
+      },
     }),
   );
   return { id: company.id, name };
@@ -50,6 +56,7 @@ export interface ProjectOptions {
   managerIds: string[];
   type?: "time_and_material" | "fixed_price" | "capped_tm";
   status?: "draft" | "active" | "closed";
+  name?: string;
 }
 
 /** Needs a manager's session, as do the other project builders. */
@@ -61,9 +68,9 @@ export async function createProject(
     managerIds,
     type = "time_and_material",
     status = "active",
+    name = `E2E Project ${uniqueSuffix()}`,
   }: ProjectOptions,
 ): Promise<Named> {
-  const name = `E2E Project ${uniqueSuffix()}`;
   const project = await created<{ id: string }>(
     await api.post("/api/projects", {
       data: {
@@ -92,6 +99,69 @@ export async function addServiceLine(
     }),
   );
   return { id: line.id, name };
+}
+
+/** Replaces who is assigned to a line made by `addServiceLine`. */
+export async function assignServiceLine(
+  api: APIRequestContext,
+  project: Named,
+  line: Named,
+  consultantIds: string[],
+): Promise<void> {
+  await created(
+    await api.patch(`/api/projects/${project.id}/service-lines/${line.id}`, {
+      data: {
+        name: line.name,
+        quantity: "100",
+        uom: "hours",
+        unit_price: "80",
+        user_ids: consultantIds,
+      },
+    }),
+  );
+}
+
+export async function deleteServiceLine(
+  api: APIRequestContext,
+  project: Named,
+  line: Named,
+): Promise<void> {
+  const response = await api.delete(`/api/projects/${project.id}/service-lines/${line.id}`);
+  expect(response.ok(), await response.text()).toBe(true);
+}
+
+export async function setProjectStatus(
+  api: APIRequestContext,
+  project: Named,
+  status: "active" | "closed",
+): Promise<void> {
+  const current = await created<Record<string, unknown>>(
+    await api.get(`/api/projects/${project.id}`),
+  );
+  await created(
+    await api.patch(`/api/projects/${project.id}`, {
+      data: { ...current, status },
+    }),
+  );
+}
+
+/** Locks one day of a consultant's line. Needs a manager's session. */
+export async function lockDay(
+  api: APIRequestContext,
+  consultantId: string,
+  line: Named,
+  date: string,
+): Promise<void> {
+  const response = await api.put("/api/time-entries/lock", {
+    data: {
+      user_id: consultantId,
+      service_line_id: line.id,
+      start_date: date,
+      end_date: date,
+      locked: true,
+    },
+  });
+  expect(response.status(), await response.text()).toBe(200);
 }
 
 export async function uploadProjectFile(
@@ -170,6 +240,7 @@ function payee() {
 export async function createDraftInvoice(
   api: APIRequestContext,
   { client, vendor, project, line }: Engagement,
+  overrides: Record<string, unknown> = {},
 ): Promise<string> {
   const draft = await created<{ id: string }>(
     await api.post("/api/invoices", {
@@ -180,8 +251,55 @@ export async function createDraftInvoice(
         payment_terms: "net_30",
         payee: payee(),
         lines: [{ description: line.name, quantity: "10", uom: "hours", unit_price: "80" }],
+        ...overrides,
       },
     }),
   );
   return draft.id;
+}
+
+/** An address of a company, its first line saying which. Needs an administrator's session. */
+export async function addAddress(
+  api: APIRequestContext,
+  company: Named,
+  type: "registered" | "bill_to" | "postal",
+  line1: string,
+): Promise<void> {
+  await created(
+    await api.post(`/api/companies/${company.id}/addresses`, {
+      data: {
+        ...postalAddress(company),
+        line1,
+        address_type: type,
+        is_primary: true,
+      },
+    }),
+  );
+}
+
+export async function addPayeeAccount(
+  api: APIRequestContext,
+  company: Named,
+  { currency, name }: { currency: string; name: string },
+): Promise<void> {
+  await created(
+    await api.post(`/api/companies/${company.id}/payee-accounts`, {
+      data: { ...payee(), currency_code: currency, account_name: name, is_primary: true },
+    }),
+  );
+}
+
+/** Needs a manager's session. */
+export async function addMilestone(
+  api: APIRequestContext,
+  project: Named,
+  description: string,
+  value: string,
+): Promise<string> {
+  const milestone = await created<{ id: string }>(
+    await api.post(`/api/projects/${project.id}/billing-milestones`, {
+      data: { description, value },
+    }),
+  );
+  return milestone.id;
 }
