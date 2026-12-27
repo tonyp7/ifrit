@@ -152,5 +152,9 @@
   "To pick up a reference, press Space or Enter. Use the arrow keys to move it, Space or Enter to drop it, or Escape to cancel.": "To pick up a reference, press Space or Enter. Use the arrow keys to move it, Space or Enter to drop it, or Escape to cancel.",
   "Search companies…": "Search companies…",
   "No company found.": "No company found.",
-  "First {{count}} shown. Type to narrow the list.": "First {{count}} shown. Type to narrow the list."
+  "First {{count}} shown. Type to narrow the list.": "First {{count}} shown. Type to narrow the list.",
+  "Add project reference": "Add project reference",
+  "{{name}}, line {{number}}": "{{name}}, line {{number}}",
+  "Add tag to {{file}}": "Add tag to {{file}}",
+  "Remove tag {{tag}} from {{file}}": "Remove tag {{tag}} from {{file}}"
 }

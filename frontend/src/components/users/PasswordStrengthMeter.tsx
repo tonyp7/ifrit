@@ -47,7 +47,11 @@ export function PasswordStrengthMeter({ password }: PasswordStrengthMeterProps) 
 
   return (
     <div className="flex flex-col gap-1.5">
-      <Progress value={(score / 4) * 100} className="h-2" />
+      <Progress
+        value={(score / 4) * 100}
+        className="h-2"
+        aria-label={t("Password strength")}
+      />
       <Badge variant={BADGE_VARIANT_BY_SCORE[score]} className="w-fit">
         {t("zxcvbn score: {{score}}/4", { score })} · {t(PASSWORD_SCORE_LABELS[score])}
       </Badge>

@@ -202,5 +202,12 @@
   "Failed to download the PDF.": "Impossible de télécharger le PDF.",
   "The PDF could not be produced, so the invoice was not issued. Try again later.": "Le PDF n'a pas pu être produit, la facture n'a donc pas été émise. Réessayez plus tard.",
   "invoiceCount_many": "{{count}} factures",
-  "{{name}} ({{count}} days)_many": "{{name}} ({{count}} jours)"
+  "{{name}} ({{count}} days)_many": "{{name}} ({{count}} jours)",
+  "{{name}}, line {{number}}": "{{name}}, ligne {{number}}",
+  "{{name}}, tax {{number}}": "{{name}}, taxe {{number}}",
+  "{{name}}, reference {{number}}": "{{name}}, référence {{number}}",
+  "Delete line {{number}}": "Supprimer la ligne {{number}}",
+  "Delete tax {{number}}": "Supprimer la taxe {{number}}",
+  "Remove reference {{number}}": "Retirer la référence {{number}}",
+  "Tax {{number}}": "Taxe {{number}}"
 }

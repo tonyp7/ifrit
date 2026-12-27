@@ -92,11 +92,12 @@ export function CountryPicker({ id, value, onChange, disabled, invalid }: Countr
       </PopoverTrigger>
       <PopoverContent
         align="start"
+        aria-label={t("Select a country…")}
         className="w-[var(--radix-popover-trigger-width)] min-w-64 p-0"
       >
         {/* Filtered here rather than by cmdk: its fuzzy score would also rank any name with
             the query's letters scattered through it. */}
-        <Command shouldFilter={false}>
+        <Command shouldFilter={false} label={t("Search countries…")}>
           <CommandInput
             placeholder={t("Search countries…")}
             value={query}

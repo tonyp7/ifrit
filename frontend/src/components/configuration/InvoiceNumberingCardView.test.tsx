@@ -75,10 +75,10 @@ describe("InvoiceNumberingCardView", () => {
     const html = render();
     expect(html).toContain('value="INV-"');
     expect(html).toContain('value="-"');
-    expect(html).toContain('aria-label="Label text"');
-    expect(html).toContain('aria-label="Move the label INV-"');
-    expect(html).toContain('aria-label="Remove INV-"');
-    expect(html).toContain('aria-label="Remove -"');
+    expect(html).toMatch(/aria-label="Label text, part \d+"/);
+    expect(html).toMatch(/aria-label="Move the label INV-, part \d+"/);
+    expect(html).toMatch(/aria-label="Remove INV-, part \d+"/);
+    expect(html).toMatch(/aria-label="Remove -, part \d+"/);
   });
 
   it("loads a preset's text as a Label chip too", () => {
@@ -86,7 +86,7 @@ describe("InvoiceNumberingCardView", () => {
       { type: "text", value: "INV-" },
       { type: "sequence", digits: 5, start_at: 1, restart: "never" },
     ]);
-    expect(html).toContain('aria-label="Remove INV-"');
+    expect(html).toMatch(/aria-label="Remove INV-, part \d+"/);
     expect(html).toContain("Sequence · 5 digits · never restarts");
   });
 

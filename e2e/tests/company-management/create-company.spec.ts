@@ -29,18 +29,20 @@ test(
     const accountRow = page.getByRole("row").filter({ hasText: /BE71 ?0961 ?2345 ?6769/ });
 
     async function expectDetailRows() {
-      await expect(identifierRow.getByRole("button", { name: "VAT" })).toBeVisible();
-      await expect(identifierRow.getByRole("cell", { name: identifier })).toBeVisible();
-      await expect(addressRow.getByRole("button", { name: "Registered" })).toBeVisible();
-      await expect(addressRow.getByRole("cell", { name: street })).toBeVisible();
+      await expect(identifierRow.getByRole("button", { name: /^VAT\b/ })).toBeVisible();
+      await expect(
+        identifierRow.getByRole("cell", { name: identifier, exact: true }),
+      ).toBeVisible();
+      await expect(addressRow.getByRole("button", { name: /^Registered\b/ })).toBeVisible();
+      await expect(addressRow.getByRole("cell", { name: street, exact: true })).toBeVisible();
       await expect(addressRow.getByRole("cell", { name: "Ghent", exact: true })).toBeVisible();
       await expect(addressRow.getByRole("cell", { name: "BE", exact: true })).toBeVisible();
       await expect(addressRow.getByRole("cell", { name: "Yes", exact: true })).toBeVisible();
       await expect(
-        accountRow.getByRole("button", { name: "SEPA credit transfer" }),
+        accountRow.getByRole("button", { name: /^SEPA credit transfer,/ }),
       ).toBeVisible();
       await expect(
-        accountRow.getByRole("cell", { name: /BE71 ?0961 ?2345 ?6769/ }),
+        accountRow.getByRole("cell", { name: /^BE71 ?0961 ?2345 ?6769$/ }),
       ).toBeVisible();
       await expect(accountRow.getByRole("cell", { name: "EUR", exact: true })).toBeVisible();
       await expect(accountRow.getByRole("cell", { name: "Yes", exact: true })).toBeVisible();
@@ -49,11 +51,11 @@ test(
     // 1. Open the form for a new company.
     await page.goto("/");
     await page.getByRole("link", { name: "Configuration" }).click();
-    await page.getByRole("tab", { name: "Companies" }).click();
+    await page.getByRole("link", { name: "Companies" }).click();
     await page.getByRole("button", { name: "New" }).click();
     await expect(page).toHaveURL("/configuration/companies/new");
     await expect(page.getByText("New Company")).toBeVisible();
-    await expect(page.getByRole("heading", { level: 3 })).toHaveText([
+    await expect(page.getByRole("heading", { level: 2 })).toHaveText([
       "Party Identifiers",
       "Addresses",
       "Payee Accounts",
@@ -72,23 +74,20 @@ test(
     await expect(page.getByText("Edit Company")).toBeVisible();
     await expect(page).toHaveURL(/\/configuration\/companies\/[0-9a-f-]{36}$/);
 
-    // The three sections and their buttons have no accessible name to tell them apart, so the
-    // buttons are picked by position. The heading order is what makes that position reliable,
-    // and each dialog's title confirms which one was pressed.
-    const addButtons = page.getByRole("button", { name: "Add" });
-
     // 3. Add an identifier.
-    await addButtons.nth(0).click();
+    await page.getByRole("button", { name: "Add identifier" }).click();
     const identifierDialog = page.getByRole("dialog", { name: "Add identifier" });
     await expect(identifierDialog.getByRole("combobox", { name: "Type" })).toHaveText("VAT");
     await identifierDialog.getByRole("textbox", { name: "Value" }).fill(identifier);
     await identifierDialog.getByRole("button", { name: "Save" }).click();
     await expect(identifierDialog).toBeHidden();
-    await expect(identifierRow.getByRole("button", { name: "VAT" })).toBeVisible();
-    await expect(identifierRow.getByRole("cell", { name: identifier })).toBeVisible();
+    await expect(identifierRow.getByRole("button", { name: /^VAT\b/ })).toBeVisible();
+    await expect(
+      identifierRow.getByRole("cell", { name: identifier, exact: true }),
+    ).toBeVisible();
 
     // 4. Add an address.
-    await addButtons.nth(1).click();
+    await page.getByRole("button", { name: "Add address" }).click();
     // Found by its title text, not only its role: the country list opens as a second dialog.
     const addressDialog = page.getByRole("dialog", { name: "Add address" });
     await expect(addressDialog.getByRole("combobox", { name: "Type" })).toHaveText(
@@ -102,14 +101,14 @@ test(
     await addressDialog.getByRole("checkbox", { name: "Primary" }).check();
     await addressDialog.getByRole("button", { name: "Save" }).click();
     await expect(addressDialog).toBeHidden();
-    await expect(addressRow.getByRole("button", { name: "Registered" })).toBeVisible();
-    await expect(addressRow.getByRole("cell", { name: street })).toBeVisible();
+    await expect(addressRow.getByRole("button", { name: /^Registered\b/ })).toBeVisible();
+    await expect(addressRow.getByRole("cell", { name: street, exact: true })).toBeVisible();
     await expect(addressRow.getByRole("cell", { name: "Ghent", exact: true })).toBeVisible();
     await expect(addressRow.getByRole("cell", { name: "BE", exact: true })).toBeVisible();
     await expect(addressRow.getByRole("cell", { name: "Yes", exact: true })).toBeVisible();
 
     // 5. Add a payee account.
-    await addButtons.nth(2).click();
+    await page.getByRole("button", { name: "Add payee account" }).click();
     const accountDialog = page.getByRole("dialog", { name: "Add payee account" });
     await expect(accountDialog.getByRole("combobox", { name: "Payment means" })).toHaveText(
       "SEPA credit transfer",

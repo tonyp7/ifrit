@@ -3,7 +3,6 @@ import { MemoryRouter, Route, Routes } from "react-router";
 import { describe, expect, it } from "vitest";
 
 import { ConfigurationLayout } from "@/components/ConfigurationLayout";
-import { configurationTabForPath } from "@/config/configurationTabs";
 
 function render(path: string): string {
   return renderToStaticMarkup(
@@ -25,7 +24,7 @@ function tabs(html: string): [string, string, boolean][] {
   return [...html.matchAll(/<a [^>]*>/g)].map((anchor) => {
     const tag = anchor[0];
     const label = html.slice(anchor.index + tag.length).split("<")[0];
-    return [/href="([^"]+)"/.exec(tag)?.[1] ?? "", label, tag.includes('data-state="active"')];
+    return [/href="([^"]+)"/.exec(tag)?.[1] ?? "", label, tag.includes('aria-current="page"')];
   });
 }
 
@@ -58,22 +57,15 @@ describe("ConfigurationLayout", () => {
     expect(tabs(html).map(([, , active]) => active)).toEqual([false, false, true, false]);
     expect(html).toContain("new user body");
   });
-});
-
-describe("configurationTabForPath", () => {
-  it("maps nested paths to their section's tab", () => {
-    expect(configurationTabForPath("/configuration/companies/42")).toBe("companies");
-    expect(configurationTabForPath("/configuration/users/new")).toBe("users");
-  });
-
-  it("returns undefined for the bare path and unknown sections", () => {
-    expect(configurationTabForPath("/configuration")).toBeUndefined();
-    expect(configurationTabForPath("/configuration/unknown")).toBeUndefined();
-  });
 
   it("marks Invoices active and shows its screen", () => {
     const html = render("/configuration/invoices");
     expect(tabs(html).map(([, , active]) => active)).toEqual([false, false, false, true]);
     expect(html).toContain("invoices body");
+  });
+
+  it("marks nothing current on an address outside every section", () => {
+    const html = render("/configuration");
+    expect(tabs(html).map(([, , active]) => active)).toEqual([false, false, false, false]);
   });
 });

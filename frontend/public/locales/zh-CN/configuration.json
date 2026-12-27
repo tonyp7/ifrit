@@ -152,5 +152,6 @@
   "Save changes": "保存更改",
   "Couldn't load the information banner settings.": "无法加载信息横幅设置。",
   "Information banner settings saved": "信息横幅设置已保存",
-  "Information banner saved": "信息横幅已保存"
+  "Information banner saved": "信息横幅已保存",
+  "{{name}}, part {{number}}": "{{name}}，第 {{number}} 部分"
 }

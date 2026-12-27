@@ -15,6 +15,8 @@ import { TAX_PRESETS } from "@/lib/invoiceTaxes";
 import { cn } from "@/lib/utils";
 
 interface TaxLabelComboboxProps {
+  /** The accessible name of the field and its list. */
+  name: string;
   value: string;
   /** `preset` is true when the label was picked from the list, not typed. */
   onChange: (label: string, preset: boolean) => void;
@@ -25,6 +27,7 @@ interface TaxLabelComboboxProps {
 /** A tax name: one of the presets, or anything typed. What is typed is kept when the list
  * closes without a pick, so a custom name needs no extra step. */
 export function TaxLabelCombobox({
+  name,
   value,
   onChange,
   invalid,
@@ -55,7 +58,7 @@ export function TaxLabelCombobox({
           variant="outline"
           role="combobox"
           aria-expanded={open}
-          aria-label={t("Tax")}
+          aria-label={name}
           aria-invalid={invalid}
           disabled={disabled}
           className={cn(
@@ -67,8 +70,8 @@ export function TaxLabelCombobox({
           <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" aria-hidden="true" />
         </Button>
       </PopoverTrigger>
-      <PopoverContent align="start" className="w-64 p-0">
-        <Command>
+      <PopoverContent align="start" className="w-64 p-0" aria-label={name}>
+        <Command label={t("Choose or type…")}>
           <CommandInput
             placeholder={t("Choose or type…")}
             value={search}

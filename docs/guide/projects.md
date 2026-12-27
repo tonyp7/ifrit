@@ -53,7 +53,7 @@ on an invoice for this project, such as a purchase order number or a contract ID
 look them up again. It works like [billing milestones](#billing-milestones), and is available on
 every project type.
 
-- **Add** opens a dialog. Choose the **type**, which starts as **Purchase order**, and enter the
+- **Add project reference** opens a dialog. Choose the **type**, which starts as **Purchase order**, and enter the
   **value**. For the type **Custom**, give the reference a name of your own as well.
 - The table lists each reference by its **Reference Name** (the type, or the name you gave a
   custom one) and its **Value**.
@@ -64,7 +64,7 @@ every project type.
   press Space again. The order is saved immediately.
 - Changes to a reference are saved as soon as you confirm them. They do not wait for **Save** at
   the bottom of the form.
-- On a new project that has not been saved yet, **Add** first checks the required fields and saves
+- On a new project that has not been saved yet, **Add project reference** first checks the required fields and saves
   the project, then opens the dialog.
 
 | Type | Use it for |
@@ -152,7 +152,7 @@ project's total from its service lines. Only the value is saved. If the service 
 When that total differs from the contract value, a warning says so. It is only a reminder and
 never stops you saving.
 
-- **Add** opens a dialog. Type either a **%**, and the value is worked out from the contract value
+- **Add billing milestone** opens a dialog. Type either a **%**, and the value is worked out from the contract value
   and rounded to the currency (for example to whole yen), or a **value**, and the % follows. The %
   field is unavailable while the project has no service lines.
 - Click a row to edit it, or use its **Actions** menu to **edit**, **duplicate** (the copy is added

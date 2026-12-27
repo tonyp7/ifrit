@@ -1,5 +1,5 @@
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useMemo, useState } from "react";
+import { useMemo, useState, useId } from "react";
 import { useForm, useWatch } from "react-hook-form";
 import { useTranslation } from "react-i18next";
 import { z } from "zod";
@@ -52,6 +52,7 @@ export function ProjectReferenceFormDialog({
   onSaved,
 }: ProjectReferenceFormDialogProps) {
   const { t } = useTranslation(["projects", "common"]);
+  const fieldId = useId();
   const [formError, setFormError] = useState<string | null>(null);
 
   const schema = useMemo(
@@ -124,9 +125,9 @@ export function ProjectReferenceFormDialog({
         </DialogHeader>
         <form onSubmit={handleSubmit(onSubmit)} className="flex flex-col gap-4">
           <div className="flex flex-col gap-2">
-            <Label htmlFor="reference-kind">{t("Type")}</Label>
+            <Label htmlFor={`${fieldId}-reference-kind`}>{t("Type")}</Label>
             <Select value={kind} onValueChange={handleKindChange}>
-              <SelectTrigger id="reference-kind" className="w-full">
+              <SelectTrigger id={`${fieldId}-reference-kind`} className="w-full">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -141,9 +142,9 @@ export function ProjectReferenceFormDialog({
 
           {kind === "custom" && (
             <div className="flex flex-col gap-2">
-              <Label htmlFor="reference-label">{t("Label")}</Label>
+              <Label htmlFor={`${fieldId}-reference-label`}>{t("Label")}</Label>
               <Input
-                id="reference-label"
+                id={`${fieldId}-reference-label`}
                 maxLength={100}
                 aria-invalid={!!errors.label}
                 {...register("label")}
@@ -155,9 +156,9 @@ export function ProjectReferenceFormDialog({
           )}
 
           <div className="flex flex-col gap-2">
-            <Label htmlFor="reference-value">{t("Value")}</Label>
+            <Label htmlFor={`${fieldId}-reference-value`}>{t("Value")}</Label>
             <Input
-              id="reference-value"
+              id={`${fieldId}-reference-value`}
               maxLength={255}
               aria-invalid={!!errors.value}
               {...register("value")}

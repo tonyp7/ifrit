@@ -143,13 +143,21 @@ export function InvoiceLinesTable({
           <Table className="min-w-[44rem]">
             <TableHeader>
               <TableRow>
-                {sortable && <TableHead className="w-10" />}
+                {sortable && (
+                  <TableHead className="w-10">
+                    <span className="sr-only">{t("Order", { ns: "projects" })}</span>
+                  </TableHead>
+                )}
                 <TableHead>{t("Description")}</TableHead>
                 <TableHead className="w-28">{t("Quantity")}</TableHead>
                 <TableHead className="w-32">{t("Unit")}</TableHead>
                 <TableHead className="w-32">{t("Unit price")}</TableHead>
                 <TableHead className="w-36 text-right">{t("Amount")}</TableHead>
-                {!disabled && <TableHead className="w-10" />}
+                {!disabled && (
+                  <TableHead className="w-10">
+                    <span className="sr-only">{t("Actions", { ns: "common" })}</span>
+                  </TableHead>
+                )}
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -161,16 +169,19 @@ export function InvoiceLinesTable({
                   const line = lines[index] ?? field;
                   const lineErrors = errors.lines?.[index];
                   const amount = lineAmount(line.quantity, line.unit_price, minorUnit);
+                  // Every row has the same controls, so each name says which row it is.
+                  const numbered = (name: string) =>
+                    t("{{name}}, line {{number}}", { name, number: index + 1 });
                   return (
                     <SortableRow
                       key={field.key}
                       id={field.key}
-                      description={line.description || t("a line")}
+                      description={numbered(line.description || t("a line"))}
                       sortable={sortable}
                     >
                       <TableCell>
                         <Input
-                          aria-label={t("Description")}
+                          aria-label={numbered(t("Description"))}
                           maxLength={500}
                           disabled={disabled}
                           aria-invalid={!!lineErrors?.description}
@@ -184,7 +195,7 @@ export function InvoiceLinesTable({
                       </TableCell>
                       <TableCell>
                         <Input
-                          aria-label={t("Quantity")}
+                          aria-label={numbered(t("Quantity"))}
                           inputMode="decimal"
                           className="text-right tabular-nums"
                           disabled={disabled}
@@ -205,7 +216,7 @@ export function InvoiceLinesTable({
                             setValue(`lines.${index}.uom`, value as Uom, { shouldDirty: true })
                           }
                         >
-                          <SelectTrigger aria-label={t("Unit")}>
+                          <SelectTrigger aria-label={numbered(t("Unit"))}>
                             <SelectValue />
                           </SelectTrigger>
                           <SelectContent>
@@ -219,7 +230,7 @@ export function InvoiceLinesTable({
                       </TableCell>
                       <TableCell>
                         <Input
-                          aria-label={t("Unit price")}
+                          aria-label={numbered(t("Unit price"))}
                           inputMode="decimal"
                           className="text-right tabular-nums"
                           disabled={disabled}
@@ -242,7 +253,7 @@ export function InvoiceLinesTable({
                             variant="ghost"
                             size="sm"
                             className="h-8 w-8 p-0"
-                            aria-label={t("Delete line")}
+                            aria-label={t("Delete line {{number}}", { number: index + 1 })}
                             onClick={() => remove(index)}
                           >
                             <Trash2 className="h-4 w-4" aria-hidden="true" />

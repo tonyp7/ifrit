@@ -1,5 +1,5 @@
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, useId } from "react";
 import { useForm, useWatch } from "react-hook-form";
 import { useTranslation } from "react-i18next";
 import { z } from "zod";
@@ -34,6 +34,7 @@ export function ResetPasswordDialog({
   onConfirm,
 }: ResetPasswordDialogProps) {
   const { t } = useTranslation(["user", "common"]);
+  const fieldId = useId();
   const [formError, setFormError] = useState<string | null>(null);
 
   const schema = useMemo(
@@ -93,8 +94,12 @@ export function ResetPasswordDialog({
         </DialogHeader>
         <form onSubmit={handleSubmit(onSubmit)} className="flex flex-col gap-4">
           <div className="flex flex-col gap-2">
-            <Label htmlFor="new_password">{t("New password")}</Label>
-            <Input id="new_password" type="password" {...register("new_password")} />
+            <Label htmlFor={`${fieldId}-new_password`}>{t("New password")}</Label>
+            <Input
+              id={`${fieldId}-new_password`}
+              type="password"
+              {...register("new_password")}
+            />
             {errors.new_password && (
               <p className="text-destructive text-sm">{errors.new_password.message}</p>
             )}

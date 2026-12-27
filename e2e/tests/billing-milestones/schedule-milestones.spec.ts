@@ -32,10 +32,7 @@ test(
     const warning = page.getByText(
       "The sum of all billing milestones differs from the contract value.",
     );
-    // The sections have no accessible name to tell their "Add" buttons apart, so this one is
-    // picked by position. The heading order is what makes that position reliable, and the
-    // dialog's title confirms which button was pressed.
-    const addMilestone = page.getByRole("button", { name: "Add", exact: true }).nth(2);
+    const addMilestone = page.getByRole("button", { name: "Add billing milestone" });
     const dialog = page.getByRole("dialog", { name: "Add billing milestone" });
     const description = dialog.getByRole("textbox", { name: "Description" });
     const percentage = dialog.getByRole("textbox", { name: "%" });
@@ -68,7 +65,7 @@ test(
     await expect(
       page.getByRole("group").filter({ hasText: "Total value" }).getByRole("paragraph"),
     ).toHaveText("8,000.00 EUR");
-    await expect(page.getByRole("heading", { level: 3 })).toHaveText([
+    await expect(page.getByRole("heading", { level: 2 })).toHaveText([
       "Project References",
       "Service Lines",
       "Supporting Documents",

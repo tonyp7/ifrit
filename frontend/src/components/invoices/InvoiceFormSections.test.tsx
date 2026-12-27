@@ -94,7 +94,7 @@ describe("PartyFields", () => {
     ));
     expect(two).toContain("Copy one of the company");
     expect(one).not.toContain("Copy one of the company");
-    expect(one).toContain('id="bill_to_name"');
+    expect(one).toMatch(/id="[^"]*-bill_to_name"/);
   });
 });
 
@@ -119,8 +119,8 @@ describe("PayeeAccountFields", () => {
       (form) => <PayeeAccountFields accounts={[]} invoiceCurrency="EUR" form={form} />,
     );
     // Registered inputs get their value once mounted, so the markup shows the fields only.
-    expect(html).toContain('id="payee_account_identifier"');
-    expect(html).toContain('id="payee_bic"');
+    expect(html).toMatch(/id="[^"]*-payee_account_identifier"/);
+    expect(html).toMatch(/id="[^"]*-payee_bic"/);
     expect(html).not.toContain("No payee account on this invoice.");
     expect(html).toContain("Clear payee account");
   });
@@ -216,7 +216,7 @@ describe("PaymentSection", () => {
     ));
     expect(html).toContain("Payment terms</legend>");
     expect(html).toContain(formatDueDate("2026-11-13"));
-    expect(html).not.toContain('id="payment_terms"');
+    expect(html).not.toMatch(/id="[^"]*-payment_terms"/);
   });
 });
 
@@ -290,6 +290,19 @@ describe("TmBillingPanel", () => {
 });
 
 describe("InvoiceLinesTable", () => {
+  it("tells the rows' controls apart by their place", () => {
+    const html = withForm({ lines: [line("Work"), line("Work")] }, (form) => (
+      <InvoiceLinesTable form={form} currencyCode="EUR" minorUnit={2} />
+    ));
+    for (const number of [1, 2]) {
+      for (const field of ["Description", "Quantity", "Unit", "Unit price"]) {
+        expect(html).toContain(`aria-label="${field}, line ${number}"`);
+      }
+      expect(html).toContain(`aria-label="Delete line ${number}"`);
+      expect(html).toContain(`aria-label="Drag to reorder Work, line ${number}"`);
+    }
+  });
+
   it("shows no grip for a single line", () => {
     const html = withForm({ lines: [line("Work")] }, (form) => (
       <InvoiceLinesTable form={form} currencyCode="EUR" minorUnit={2} />
@@ -501,9 +514,9 @@ describe("MilestoneBillingPanel", () => {
       ["m3", "m1"],
     );
     const checked = (id: string) =>
-      new RegExp(`role="checkbox" aria-checked="(true|false)"[^>]*id="milestone_${id}"`).exec(
-        html,
-      )?.[1];
+      new RegExp(
+        `role="checkbox" aria-checked="(true|false)"[^>]*id="[^"]*-milestone_${id}"`,
+      ).exec(html)?.[1];
     expect([checked("m1"), checked("m2"), checked("m3")]).toEqual(["true", "false", "true"]);
   });
 
@@ -551,7 +564,7 @@ describe("InvoiceTaxesTable", () => {
     expect(html).toContain(`Total (EUR)`);
     expect(html).toContain(formatMoney("22083.32", 2));
     // One Applies to dropdown each for the second and third rows, plain text on the first.
-    expect(html.match(/aria-label="Applies to"/g)).toHaveLength(2);
+    expect(html.match(/aria-label="Applies to, tax \d"/g)).toHaveLength(2);
     expect(html).toMatch(/<p class="[^"]*">Subtotal<\/p>/);
     expect(html.match(/aria-label="Drag to reorder /g)).toHaveLength(3);
   });
@@ -560,7 +573,7 @@ describe("InvoiceTaxesTable", () => {
     const html = render({ lines: exampleLines, taxes: example });
     expect(html).toContain("≈ 0.525 %");
     expect(html).toContain("Set by hand");
-    expect(html).toContain('aria-label="Calculate from the rate again"');
+    expect(html).toMatch(/aria-label="Calculate from the rate again, tax \d"/);
   });
 
   it("shows — for a hand-set amount on a zero base", () => {

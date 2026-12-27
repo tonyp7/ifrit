@@ -8,6 +8,8 @@ interface LockServiceLineControlProps {
   /** Every day in the current period is already locked for this line: the icon
    * represents the action (lock vs. unlock), not the current per-day mix. */
   isFullyLocked: boolean;
+  /** Which row this is, for the button's accessible name. */
+  rowName: string;
   onToggle: () => Promise<void>;
 }
 
@@ -15,6 +17,7 @@ interface LockServiceLineControlProps {
 // locks/unlocks the whole displayed period for this service line at once.
 export function LockServiceLineControl({
   isFullyLocked,
+  rowName,
   onToggle,
 }: LockServiceLineControlProps) {
   const { t } = useTranslation(["timesheet"]);
@@ -34,7 +37,11 @@ export function LockServiceLineControl({
       type="button"
       variant="ghost"
       size="icon"
-      aria-label={isFullyLocked ? t("Unlock service line") : t("Lock service line")}
+      aria-label={
+        isFullyLocked
+          ? t("Unlock service line: {{row}}", { row: rowName })
+          : t("Lock service line: {{row}}", { row: rowName })
+      }
       title={isFullyLocked ? t("Unlock service line") : t("Lock service line")}
       disabled={isToggling}
       onClick={() => void handleClick()}

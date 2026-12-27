@@ -117,12 +117,12 @@ export function BillingMilestonesSectionView({
 
   return (
     <div className="flex flex-col gap-3">
-      <div className="flex items-center justify-between">
-        <h3 className="text-sm font-medium">{t("Billing Milestones")}</h3>
+      <div className="flex items-center justify-between gap-3">
+        <h2 className="text-sm font-medium">{t("Billing Milestones")}</h2>
         {!readOnly && (
           <Button type="button" size="sm" variant="outline" onClick={onAdd}>
             <Plus className="mr-2 h-4 w-4" aria-hidden="true" />
-            {t("Add", { ns: "common" })}
+            {t("Add billing milestone")}
           </Button>
         )}
       </div>
@@ -159,7 +159,11 @@ export function BillingMilestonesSectionView({
                   <TableHead>{t("Due date")}</TableHead>
                   <TableHead className="text-right">%</TableHead>
                   <TableHead className="text-right">{t("Value")}</TableHead>
-                  {!readOnly && <TableHead />}
+                  {!readOnly && (
+                    <TableHead>
+                      <span className="sr-only">{t("Actions", { ns: "common" })}</span>
+                    </TableHead>
+                  )}
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -201,7 +205,10 @@ export function BillingMilestonesSectionView({
                                 <Button variant="ghost" size="sm" className="h-8 w-8 p-0">
                                   <MoreHorizontal className="h-4 w-4" aria-hidden="true" />
                                   <span className="sr-only">
-                                    {t("Actions", { ns: "common" })}
+                                    {t("Actions for {{name}}", {
+                                      ns: "common",
+                                      name: milestone.description,
+                                    })}
                                   </span>
                                 </Button>
                               </DropdownMenuTrigger>

@@ -14,6 +14,8 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import type { FileTag } from "@/types/file";
 
 interface FileTagPickerProps {
+  /** Which document the tag goes on, for the names of the button and its list. */
+  fileName: string;
   /** Tags the file does not have yet. */
   available: FileTag[];
   disabled?: boolean;
@@ -25,7 +27,12 @@ interface FileTagPickerProps {
  * open state, so several tags can be added in one go; Enter chooses the highlighted tag
  * and Escape closes the popover (Radix and cmdk do both).
  */
-export function FileTagPicker({ available, disabled, onSelect }: FileTagPickerProps) {
+export function FileTagPicker({
+  fileName,
+  available,
+  disabled,
+  onSelect,
+}: FileTagPickerProps) {
   const { t } = useTranslation(["projects"]);
   const [open, setOpen] = useState(false);
 
@@ -37,15 +44,19 @@ export function FileTagPicker({ available, disabled, onSelect }: FileTagPickerPr
           variant="ghost"
           size="sm"
           disabled={disabled}
-          aria-label={t("Add tag")}
+          aria-label={t("Add tag to {{file}}", { file: fileName })}
           className="h-6 gap-1 rounded-full px-2 text-xs"
         >
           <Plus className="h-3 w-3" aria-hidden="true" />
           {t("Tag")}
         </Button>
       </PopoverTrigger>
-      <PopoverContent align="start" className="w-64 p-0">
-        <Command>
+      <PopoverContent
+        align="start"
+        className="w-64 p-0"
+        aria-label={t("Add tag to {{file}}", { file: fileName })}
+      >
+        <Command label={t("Search tags…")}>
           <CommandInput placeholder={t("Search tags…")} />
           <CommandList>
             <CommandEmpty>{t("No matching tags.")}</CommandEmpty>

@@ -25,8 +25,8 @@ The bar is the `navigation` landmark. Its links and the "Profile" button have th
 
 1. Sign in (textbox "Email", textbox "Password", button "Sign in") with the all-roles account. - expect: Links "Timesheet", "Reporting", "Projects", "Invoices", "Configuration" in that order, then button "Profile" - expect: Only "Timesheet" is current
 2. Click links "Reporting", "Projects" and "Invoices" in turn. - expect: The address is `/reporting`, `/projects`, `/invoices` respectively - expect: Only the clicked link is current
-3. Click link "Configuration". - expect: Address `/configuration/general`, "Configuration" current - expect: Tabs "General" (selected), "Companies", "Users", "Invoices"
-4. Click tab "Users". - expect: Address `/configuration/users` - expect: "Configuration" is still current
+3. Click link "Configuration". - expect: Address `/configuration/general`, "Configuration" current - expect: Navigation "Configuration" with links "General" (current page), "Companies", "Users", "Invoices"
+4. Click link "Users". - expect: Address `/configuration/users` - expect: "Configuration" is still current
 5. Open `/no-such-page`. - expect: The address becomes `/`
 6. Click button "Profile". - expect: Menu with the text "Appearance", menuitems "Dark Mode", "Languages" and "Sign Out"
 7. Click menuitem "Sign Out", then sign in as the consultant. - expect: The bar holds only link "Timesheet" and button "Profile"

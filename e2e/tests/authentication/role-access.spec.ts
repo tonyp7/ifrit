@@ -26,7 +26,7 @@ test(
     const email = page.getByLabel("Email");
     const password = page.getByLabel("Password");
     const signIn = page.getByRole("button", { name: "Sign in" });
-    const navigation = page.getByRole("navigation");
+    const navigation = page.getByRole("navigation", { name: "Main navigation" });
     const timesheet = navigation.getByRole("link", { name: "Timesheet" });
     const profile = page.getByRole("button", { name: "Profile" });
 
@@ -61,7 +61,7 @@ test(
       await password.fill(account.password);
       await signIn.click();
       await expect(page).toHaveURL("/");
-      await expect(page.getByRole("tab", { name: "Month" })).toBeVisible();
+      await expect(page.getByRole("radio", { name: "Month" })).toBeVisible();
       await expect(timesheet).toHaveAttribute("aria-current", "page");
 
       // 4. Check the links in the navigation, then open each denied address of the role.

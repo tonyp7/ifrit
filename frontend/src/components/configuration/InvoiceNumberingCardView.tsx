@@ -23,7 +23,7 @@ import {
   X,
 } from "lucide-react";
 import type { CSSProperties, KeyboardEvent, ReactNode } from "react";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useId } from "react";
 import { useTranslation } from "react-i18next";
 
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -145,6 +145,8 @@ export function InvoiceNumberingCardView({
   nextError,
 }: InvoiceNumberingCardViewProps) {
   const { t } = useTranslation(["configuration"]);
+  const cardId = useId();
+  const fieldId = useId();
   const [sequenceOpen, setSequenceOpen] = useState(false);
   const unavailable = loading || loadFailed || saved === null;
   const disabled = unavailable || busy !== null;
@@ -168,9 +170,12 @@ export function InvoiceNumberingCardView({
   }
 
   return (
-    <Card>
+    // A named group: this card and its neighbour both have a "Reset to default".
+    <Card role="group" aria-labelledby={`${cardId}-title`}>
       <CardHeader>
-        <CardTitle className="text-lg font-medium">{t("Invoice Numbering")}</CardTitle>
+        <CardTitle id={`${cardId}-title`} className="text-lg font-medium">
+          {t("Invoice Numbering")}
+        </CardTitle>
         <CardDescription>
           {t(
             "How issued invoices are numbered. Drafts get their number when they are issued.",
@@ -189,8 +194,14 @@ export function InvoiceNumberingCardView({
           </Alert>
         )}
 
-        <div className="flex flex-col gap-2">
-          <span className="text-sm font-medium">{t("Presets")}</span>
+        <div
+          className="flex flex-col gap-2"
+          role="group"
+          aria-labelledby={`${cardId}-presets`}
+        >
+          <span className="text-sm font-medium" id={`${cardId}-presets`}>
+            {t("Presets")}
+          </span>
           <div className="flex flex-wrap gap-2">
             {PRESETS.map((preset) => (
               <Button
@@ -209,8 +220,14 @@ export function InvoiceNumberingCardView({
         </div>
 
         <TooltipProvider delayDuration={200}>
-          <div className="flex flex-col gap-2">
-            <span className="text-sm font-medium">{t("Tiles")}</span>
+          <div
+            className="flex flex-col gap-2"
+            role="group"
+            aria-labelledby={`${cardId}-tiles`}
+          >
+            <span className="text-sm font-medium" id={`${cardId}-tiles`}>
+              {t("Tiles")}
+            </span>
             <div className="flex flex-wrap items-center gap-2">
               {DATE_TILES.map((tile) => (
                 <Tile key={tile.type} hint={t(tile.hint)}>
@@ -268,10 +285,11 @@ export function InvoiceNumberingCardView({
         </TooltipProvider>
 
         <div className="flex flex-col gap-2">
-          <span className="text-sm font-medium" id="numbering-format-label">
+          <span className="text-sm font-medium" id={`${fieldId}-format`}>
             {t("Format")}
           </span>
           <FormatInput
+            labelId={`${fieldId}-format`}
             editor={editor}
             dispatch={dispatch}
             disabled={disabled}
@@ -368,7 +386,7 @@ export function InvoiceNumberingCardView({
         </div>
 
         <div className="flex flex-col gap-2 border-t pt-4">
-          <Label htmlFor="next-number">{t("Next number")}</Label>
+          <Label htmlFor={`${fieldId}-next-number`}>{t("Next number")}</Label>
           <p className="text-muted-foreground text-sm">
             {t(
               "The sequence value the next issued invoice receives, e.g. to continue from another system.",
@@ -376,7 +394,7 @@ export function InvoiceNumberingCardView({
           </p>
           <div className="flex flex-wrap items-start gap-2">
             <Input
-              id="next-number"
+              id={`${fieldId}-next-number`}
               type="number"
               inputMode="numeric"
               min={0}
@@ -447,6 +465,8 @@ function useChipText() {
 }
 
 interface FormatInputProps {
+  /** The id of the text that names the field. */
+  labelId: string;
   editor: EditorState;
   dispatch: (action: EditorAction) => void;
   disabled: boolean;
@@ -457,6 +477,7 @@ interface FormatInputProps {
 /** The format as a row of chips. Fixed text lives in Label chips, which hold a text box;
  * every chip can be dragged and removed. */
 function FormatInput({
+  labelId,
   editor,
   dispatch,
   disabled,
@@ -525,7 +546,7 @@ function FormatInput({
       <SortableContext items={ids} strategy={rectSortingStrategy}>
         <div
           role="group"
-          aria-labelledby="numbering-format-label"
+          aria-labelledby={labelId}
           data-numbering-format
           className={cn(
             "border-input flex min-h-11 flex-wrap items-center gap-1 rounded-md border px-2 py-1.5",
@@ -537,10 +558,11 @@ function FormatInput({
               {t("Click a tile to start building your format.")}
             </span>
           )}
-          {editor.items.map((item) =>
+          {editor.items.map((item, index) =>
             item.token.type === "text" ? (
               <LabelChip
                 key={item.id}
+                number={index + 1}
                 item={item}
                 autoFocus={item.id === editor.focusId}
                 disabled={disabled}
@@ -576,6 +598,8 @@ function useSortableStyle(id: string, enabled: boolean) {
 }
 
 interface LabelChipProps {
+  /** The chip's place in the format, from 1. */
+  number: number;
   item: EditorItem;
   autoFocus: boolean;
   disabled: boolean;
@@ -585,7 +609,14 @@ interface LabelChipProps {
 
 /** Fixed text as a chip: a grip, an auto-width text box and a remove button, like the other
  * chips. A new one takes focus, so typing can start straight away. */
-function LabelChip({ item, autoFocus, disabled, dispatch, onMoveKeys }: LabelChipProps) {
+function LabelChip({
+  item,
+  number,
+  autoFocus,
+  disabled,
+  dispatch,
+  onMoveKeys,
+}: LabelChipProps) {
   const { t } = useTranslation(["configuration"]);
   const { setNodeRef, setActivatorNodeRef, attributes, listeners, style } = useSortableStyle(
     item.id,
@@ -594,6 +625,8 @@ function LabelChip({ item, autoFocus, disabled, dispatch, onMoveKeys }: LabelChi
   const input = useRef<HTMLInputElement>(null);
   const value = item.token.type === "text" ? item.token.value : "";
   const shown = value || t("Label");
+  // A format often holds the same text twice, so the names give the chip's place.
+  const partName = (name: string) => t("{{name}}, part {{number}}", { name, number });
 
   useEffect(() => {
     if (autoFocus) input.current?.focus();
@@ -613,7 +646,7 @@ function LabelChip({ item, autoFocus, disabled, dispatch, onMoveKeys }: LabelChi
         ref={setActivatorNodeRef}
         disabled={disabled}
         className="text-muted-foreground cursor-grab touch-none pl-1"
-        aria-label={t("Move the label {{text}}", { text: shown })}
+        aria-label={t("Move the label {{text}}", { text: partName(shown) })}
         {...attributes}
         {...listeners}
       >
@@ -625,7 +658,7 @@ function LabelChip({ item, autoFocus, disabled, dispatch, onMoveKeys }: LabelChi
         value={value}
         disabled={disabled}
         placeholder={t("Label")}
-        aria-label={t("Label text")}
+        aria-label={partName(t("Label text"))}
         className="focus-visible:ring-ring h-6 min-w-0 rounded-sm bg-transparent px-0.5 font-mono text-sm outline-none focus-visible:ring-2"
         style={{ width: `${Math.max(value.length, 5) + 1}ch` }}
         onChange={(event) =>
@@ -641,7 +674,7 @@ function LabelChip({ item, autoFocus, disabled, dispatch, onMoveKeys }: LabelChi
         type="button"
         disabled={disabled}
         className="hover:bg-muted flex h-full items-center rounded-r-md px-1"
-        aria-label={t("Remove {{part}}", { part: shown })}
+        aria-label={t("Remove {{part}}", { part: partName(shown) })}
         onClick={() => dispatch({ type: "remove", id: item.id })}
       >
         <X className="h-3.5 w-3.5" aria-hidden="true" />
@@ -722,7 +755,7 @@ function ChipItem({
     // Modal: focus stays inside while it is open, and returns to the chip when it closes.
     <Popover open={sequenceOpen} onOpenChange={onSequenceOpenChange} modal>
       {chip}
-      <PopoverContent className="w-80" align="start">
+      <PopoverContent className="w-80" align="start" aria-label={t("Sequence")}>
         <SequenceSettings
           token={item.token}
           onChange={(patch) => dispatch({ type: "sequence", patch })}
@@ -740,6 +773,7 @@ function SequenceSettings({
   onChange: (patch: Partial<Omit<SequenceToken, "type">>) => void;
 }) {
   const { t } = useTranslation(["configuration"]);
+  const fieldId = useId();
   const restartHint =
     token.restart === "never"
       ? t("Never restarts: {{example}}", { example: sequenceExample(token) })
@@ -757,10 +791,10 @@ function SequenceSettings({
     <div className="flex flex-col gap-3">
       <p className="text-sm font-medium">{t("Sequence")}</p>
       <div className="flex flex-col gap-1">
-        <Label id="sequence-digits">{t("Digits")}</Label>
+        <Label id={`${fieldId}-sequence-digits`}>{t("Digits")}</Label>
         <ToggleGroup
           type="single"
-          aria-labelledby="sequence-digits"
+          aria-labelledby={`${fieldId}-sequence-digits`}
           className="flex-wrap justify-start"
           value={String(token.digits)}
           onValueChange={(value) => value && onChange({ digits: Number(value) })}
@@ -778,9 +812,9 @@ function SequenceSettings({
         </ToggleGroup>
       </div>
       <div className="flex flex-col gap-1">
-        <Label htmlFor="sequence-start">{t("Start at")}</Label>
+        <Label htmlFor={`${fieldId}-sequence-start`}>{t("Start at")}</Label>
         <Input
-          id="sequence-start"
+          id={`${fieldId}-sequence-start`}
           type="number"
           inputMode="numeric"
           min={0}
@@ -793,10 +827,10 @@ function SequenceSettings({
         />
       </div>
       <div className="flex flex-col gap-1">
-        <Label id="sequence-restart">{t("Restart")}</Label>
+        <Label id={`${fieldId}-sequence-restart`}>{t("Restart")}</Label>
         <ToggleGroup
           type="single"
-          aria-labelledby="sequence-restart"
+          aria-labelledby={`${fieldId}-sequence-restart`}
           className="flex-wrap justify-start"
           value={token.restart}
           onValueChange={(value) => value && onChange({ restart: value as Restart })}

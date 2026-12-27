@@ -23,8 +23,8 @@ test(
     await page.goto("/");
     await page.getByRole("link", { name: "Reporting" }).click();
     await expect(page).toHaveURL("/reporting");
-    await expect(page.getByRole("tab", { name: "Month" })).toHaveAttribute(
-      "aria-selected",
+    await expect(page.getByRole("radio", { name: "Month" })).toHaveAttribute(
+      "aria-checked",
       "true",
     );
     await expect(row).toContainText(line.name);

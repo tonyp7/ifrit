@@ -103,12 +103,22 @@ export function formatWeekdayNarrow(d: Date): string {
   return new Intl.DateTimeFormat(currentLocale(), { weekday: "narrow" }).format(d);
 }
 
+// Making a formatter costs far more than using one, and a large grid formats many dates in one
+// render, so there is one for each language.
+const fullDateFormats = new Map<string, Intl.DateTimeFormat>();
+
 export function formatFullDate(d: Date): string {
-  return new Intl.DateTimeFormat(currentLocale(), {
-    weekday: "long",
-    month: "long",
-    day: "numeric",
-  }).format(d);
+  const locale = currentLocale();
+  let format = fullDateFormats.get(locale);
+  if (!format) {
+    format = new Intl.DateTimeFormat(locale, {
+      weekday: "long",
+      month: "long",
+      day: "numeric",
+    });
+    fullDateFormats.set(locale, format);
+  }
+  return format.format(d);
 }
 
 // The one DOM-touching function in this file: mirrors the exact `md:` breakpoint

@@ -11,7 +11,7 @@ Preconditions: a new engagement (`newEngagement`): project P, service line L, a 
 
 Two people, two sessions: M uses the test's page; C uses a second browser context with the same viewport, signed in as C. Neither signs out.
 
-Dates: "today" is the current UTC date, computed when the test runs. D is its day of the month, W its short English weekday. The lock covers the period in view, which always contains today: the current month on desktop (tab "Month"), the current Monday-to-Sunday week on the phone (tab "Week", 390x844).
+Dates: "today" is the current UTC date, computed when the test runs. D is its day of the month, W its short English weekday. The lock covers the period in view, which always contains today: the current month on desktop (choice "Month"), the current Monday-to-Sunday week on the phone (choice "Week", 390x844).
 
 Locators:
 

@@ -15,6 +15,6 @@ test("seed: invoice numbering", async ({
   const draft = await createDraftInvoice(await apiFor(account), engagement);
   await signIn(page.request, account);
   await page.goto("/configuration/invoices");
-  await expect(page.getByRole("tab", { name: "Invoices" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Invoices" })).toBeVisible();
   expect(draft).toBeTruthy();
 });

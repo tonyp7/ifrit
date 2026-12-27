@@ -1,5 +1,5 @@
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useMemo, useState } from "react";
+import { useMemo, useState, useId } from "react";
 import { useForm, useWatch } from "react-hook-form";
 import { useTranslation } from "react-i18next";
 import { z } from "zod";
@@ -69,6 +69,7 @@ export function IdentifierFormDialog({
   onSaved,
 }: IdentifierFormDialogProps) {
   const { t } = useTranslation(["company", "common"]);
+  const fieldId = useId();
   const [formError, setFormError] = useState<string | null>(null);
 
   const schema = useMemo(
@@ -134,12 +135,12 @@ export function IdentifierFormDialog({
         </DialogHeader>
         <form onSubmit={handleSubmit(onSubmit)} className="flex flex-col gap-4">
           <div className="flex flex-col gap-2">
-            <Label htmlFor="id_type">{t("Type")}</Label>
+            <Label htmlFor={`${fieldId}-id_type`}>{t("Type")}</Label>
             <Select
               value={idType}
               onValueChange={(value) => setValue("id_type", value as IdentifierType)}
             >
-              <SelectTrigger id="id_type">
+              <SelectTrigger id={`${fieldId}-id_type`}>
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -153,20 +154,20 @@ export function IdentifierFormDialog({
           </div>
 
           <div className="flex flex-col gap-2">
-            <Label htmlFor="scheme_id">
+            <Label htmlFor={`${fieldId}-scheme_id`}>
               {SCHEME_REQUIRED.includes(idType)
                 ? t("Scheme ID (required)")
                 : t("Scheme ID (optional)")}
             </Label>
-            <Input id="scheme_id" maxLength={10} {...register("scheme_id")} />
+            <Input id={`${fieldId}-scheme_id`} maxLength={10} {...register("scheme_id")} />
             {errors.scheme_id && (
               <p className="text-destructive text-sm">{errors.scheme_id.message}</p>
             )}
           </div>
 
           <div className="flex flex-col gap-2">
-            <Label htmlFor="id_value">{t("Value")}</Label>
-            <Input id="id_value" maxLength={255} {...register("id_value")} />
+            <Label htmlFor={`${fieldId}-id_value`}>{t("Value")}</Label>
+            <Input id={`${fieldId}-id_value`} maxLength={255} {...register("id_value")} />
             {errors.id_value && (
               <p className="text-destructive text-sm">{errors.id_value.message}</p>
             )}
@@ -174,11 +175,11 @@ export function IdentifierFormDialog({
 
           <div className="flex items-center gap-2">
             <Checkbox
-              id="is_primary"
+              id={`${fieldId}-is_primary`}
               checked={watchedIsPrimary}
               onCheckedChange={(checked) => setValue("is_primary", checked === true)}
             />
-            <Label htmlFor="is_primary">{t("Primary")}</Label>
+            <Label htmlFor={`${fieldId}-is_primary`}>{t("Primary")}</Label>
           </div>
 
           {formError && <p className="text-destructive text-sm">{formError}</p>}

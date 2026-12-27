@@ -105,12 +105,12 @@ export function ProjectReferencesSectionView({
 
   return (
     <div className="flex flex-col gap-3">
-      <div className="flex items-center justify-between">
-        <h3 className="text-sm font-medium">{t("Project References")}</h3>
+      <div className="flex items-center justify-between gap-3">
+        <h2 className="text-sm font-medium">{t("Project References")}</h2>
         {!readOnly && (
           <Button type="button" size="sm" variant="outline" disabled={atLimit} onClick={onAdd}>
             <Plus className="mr-2 h-4 w-4" aria-hidden="true" />
-            {t("Add", { ns: "common" })}
+            {t("Add project reference")}
           </Button>
         )}
       </div>
@@ -145,7 +145,11 @@ export function ProjectReferencesSectionView({
                   )}
                   <TableHead>{t("Reference Name")}</TableHead>
                   <TableHead>{t("Value")}</TableHead>
-                  {!readOnly && <TableHead />}
+                  {!readOnly && (
+                    <TableHead>
+                      <span className="sr-only">{t("Actions", { ns: "common" })}</span>
+                    </TableHead>
+                  )}
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -160,14 +164,19 @@ export function ProjectReferencesSectionView({
                       <SortableRow
                         key={reference.id}
                         id={reference.id}
-                        description={name}
+                        description={`${name} ${reference.value}`}
                         sortable={sortable}
                       >
                         <TableCell>
                           {readOnly ? (
                             name
                           ) : (
-                            <RowButton onClick={() => onEdit(reference)}>{name}</RowButton>
+                            <RowButton
+                              aria-label={`${name} ${reference.value}`}
+                              onClick={() => onEdit(reference)}
+                            >
+                              {name}
+                            </RowButton>
                           )}
                         </TableCell>
                         <TableCell className="break-words">{reference.value}</TableCell>
@@ -179,7 +188,10 @@ export function ProjectReferencesSectionView({
                                   <Button variant="ghost" size="sm" className="h-8 w-8 p-0">
                                     <MoreHorizontal className="h-4 w-4" aria-hidden="true" />
                                     <span className="sr-only">
-                                      {t("Actions", { ns: "common" })}
+                                      {t("Actions for {{name}}", {
+                                        ns: "common",
+                                        name: `${name} ${reference.value}`,
+                                      })}
                                     </span>
                                   </Button>
                                 </DropdownMenuTrigger>

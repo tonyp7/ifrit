@@ -44,7 +44,7 @@ describe("ProjectReferencesSectionView", () => {
   it("shows only the title and Add without references", () => {
     const html = render();
     expect(html).toContain("Project References");
-    expect(html).toContain("Add");
+    expect(html).toContain("Add project reference");
     expect(html).not.toContain("<table");
   });
 
@@ -67,7 +67,7 @@ describe("ProjectReferencesSectionView", () => {
   it("offers a drag handle per row and an actions menu while editable", () => {
     const html = render({ references: three });
     expect(html.match(/Drag to reorder/g)).toHaveLength(3);
-    expect(html.match(/Actions/g)).toHaveLength(3);
+    expect(html.match(/Actions for /g)).toHaveLength(3);
   });
 
   it("offers no drag handle with a single reference", () => {
@@ -95,7 +95,7 @@ describe("ProjectReferencesSectionView", () => {
     );
     const html = render({ references: many });
     expect(html).toContain(`Maximum of ${MAX_PROJECT_REFERENCES} references reached.`);
-    const add = html.match(/<button[^>]*>(?:(?!<\/button>).)*Add<\/button>/);
+    const add = html.match(/<button[^>]*>(?:(?!<\/button>).)*Add project reference<\/button>/);
     expect(add?.[0]).toContain("disabled");
   });
 });

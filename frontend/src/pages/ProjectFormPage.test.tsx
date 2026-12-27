@@ -34,7 +34,7 @@ describe("ProjectFormPage", () => {
       html.indexOf("Project References"),
       html.indexOf("Project Managers"),
     );
-    expect(section).toContain("Add");
+    expect(section).toContain("Add project reference");
     expect(section).not.toContain("<table");
   });
 });

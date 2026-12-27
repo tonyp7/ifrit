@@ -15,16 +15,13 @@ test(
     const referenceRows = referencesTable
       .getByRole("row")
       .filter({ has: page.getByRole("cell") });
-    // The sections have no accessible name to tell their "Add" buttons apart, so this one is
-    // picked by position. The heading order is what makes that position reliable, and each
-    // dialog's title confirms which button was pressed.
-    const addReference = page.getByRole("button", { name: "Add", exact: true }).first();
+    const addReference = page.getByRole("button", { name: "Add project reference" });
 
     // 1. Look at the project's form.
     await expect(page.getByRole("textbox", { name: "Name", exact: true })).toHaveValue(
       project.name,
     );
-    await expect(page.getByRole("heading", { level: 3 })).toHaveText([
+    await expect(page.getByRole("heading", { level: 2 })).toHaveText([
       "Project References",
       "Service Lines",
       "Supporting Documents",

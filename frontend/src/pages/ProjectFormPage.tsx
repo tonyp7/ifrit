@@ -11,7 +11,7 @@ import { listCurrencies } from "@/api/currencies";
 import { createProject, getProject, updateProject } from "@/api/projects";
 import { BillingMilestonesSection } from "@/components/projects/BillingMilestonesSection";
 import { CompanyPicker, type PickedCompany } from "@/components/projects/CompanyPicker";
-import { ProjectManagersPicker } from "@/components/projects/ProjectManagersPicker";
+import { PeoplePicker } from "@/components/projects/PeoplePicker";
 import { ProjectReferencesSection } from "@/components/projects/ProjectReferencesSection";
 import { ServiceLinesTable } from "@/components/projects/ServiceLinesTable";
 import { SupportingDocumentsSection } from "@/components/projects/SupportingDocumentsSection";
@@ -350,7 +350,9 @@ export function ProjectFormPage() {
     <div className="mx-auto max-w-3xl p-4">
       <Card>
         <CardHeader>
-          <CardTitle>{isNew ? t("New Project") : t("Edit Project")}</CardTitle>
+          <CardTitle>
+            <h1>{isNew ? t("New Project") : t("Edit Project")}</h1>
+          </CardTitle>
         </CardHeader>
         <CardContent>
           <form onSubmit={handleSubmit(onSubmit)}>
@@ -518,9 +520,13 @@ export function ProjectFormPage() {
 
               <Field>
                 <FieldLabel>{t("Project Managers")}</FieldLabel>
-                <ProjectManagersPicker
+                <PeoplePicker
+                  role="manager"
                   selected={selectedManagers}
                   onChange={handleManagersChange}
+                  buttonLabel={t("Select Project Managers…")}
+                  searchLabel={t("Search project managers…")}
+                  emptyLabel={t("No project managers found.")}
                   disabled={isReadOnly}
                 />
               </Field>

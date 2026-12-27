@@ -83,7 +83,10 @@ export function ProjectFileRow({
               size="icon"
               className="hover:bg-foreground/10 h-4 w-4 rounded-full p-0"
               disabled={readOnly}
-              aria-label={t("Remove tag {{tag}}", { tag: tag.name })}
+              aria-label={t("Remove tag {{tag}} from {{file}}", {
+                tag: tag.name,
+                file: file.original_filename,
+              })}
               onClick={() => onRemoveTag(file, tag)}
             >
               <X className="h-3 w-3" aria-hidden="true" />
@@ -92,6 +95,7 @@ export function ProjectFileRow({
         ))}
         <span className="relative z-10">
           <FileTagPicker
+            fileName={file.original_filename}
             available={availableTags(vocabulary, file.tags)}
             disabled={readOnly}
             onSelect={(tag) => onAddTag(file, tag)}

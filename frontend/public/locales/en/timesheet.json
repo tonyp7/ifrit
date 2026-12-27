@@ -54,5 +54,11 @@
   "{{hours}}h": "{{hours}}h",
   "Total: {{hours}}": "Total: {{hours}}",
   "Today: <strong>{{hours}}</strong>": "Today: <strong>{{hours}}</strong>",
-  "Month to date: <strong>{{hours}}</strong>": "Month to date: <strong>{{hours}}</strong>"
+  "Month to date: <strong>{{hours}}</strong>": "Month to date: <strong>{{hours}}</strong>",
+  "{{date}}, {{project}}, {{line}}: hours": "{{date}}, {{project}}, {{line}}: hours",
+  "{{date}}, {{consultant}}, {{project}}, {{line}}: hours": "{{date}}, {{consultant}}, {{project}}, {{line}}: hours",
+  "Lock service line: {{row}}": "Lock service line: {{row}}",
+  "Unlock service line: {{row}}": "Unlock service line: {{row}}",
+  "Remove service line: {{row}}": "Remove service line: {{row}}",
+  "Period": "Period"
 }

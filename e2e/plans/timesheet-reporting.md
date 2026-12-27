@@ -9,7 +9,7 @@ Seed: `e2e/tests/timesheet-reporting/timesheet-reporting.seed.spec.ts`. Tests in
 
 Preconditions: a new engagement (`newEngagement`): project P, service line L, a new manager M listed on P, a new consultant C assigned to L, with 6 hours on L today (`enterTime`). So the filter has something to hide, a second new consultant C2 (`newAccount(["consultant"])`) is assigned to a second line L2 of P (`addServiceLine` with M's session) and has no hours. The test signs in as M; locale en-US, UTC. M is new, so P is the only project M is listed on.
 
-Dates: "today" is the current UTC date, computed when the test runs. D is its day of the month, W its short English weekday. The period in view always contains today: the current month on desktop (tab "Month"), the current Monday-to-Sunday week on the phone (tab "Week", 390x844).
+Dates: "today" is the current UTC date, computed when the test runs. D is its day of the month, W its short English weekday. The period in view always contains today: the current month on desktop (choice "Month"), the current Monday-to-Sunday week on the phone (choice "Week", 390x844).
 
 Locators:
 

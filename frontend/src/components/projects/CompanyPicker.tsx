@@ -108,6 +108,7 @@ export function CompanyPicker({
       </PopoverTrigger>
       <PopoverContent
         align="start"
+        aria-label={placeholder}
         className="w-[var(--radix-popover-trigger-width)] min-w-64 p-0"
       >
         <Command shouldFilter={false} label={t("Search companies…")}>

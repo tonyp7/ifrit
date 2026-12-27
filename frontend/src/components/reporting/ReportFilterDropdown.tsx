@@ -1,10 +1,9 @@
-import type { LucideIcon } from "lucide-react";
+import { Check, type LucideIcon } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Checkbox } from "@/components/ui/checkbox";
 import {
   Command,
   CommandEmpty,
@@ -14,6 +13,7 @@ import {
   CommandList,
 } from "@/components/ui/command";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { cn } from "@/lib/utils";
 
 export interface ReportFilterOption {
   id: string;
@@ -34,7 +34,7 @@ interface ReportFilterDropdownProps {
 
 // One of the Reporting screen's four filter dropdowns, a Popover+Command palette
 // like the Project Managers/Consultants pickers elsewhere in this app, but
-// rendering an actual Checkbox per option (not just a check icon) and staying a
+// drawing a checkbox per option (not just a check icon) and staying a
 // pure filter (no removable chips below the trigger, the dropdown's own checked
 // state already is the selection). Client-side search: unlike those other
 // pickers, this screen's option lists are small, static, and fetched once
@@ -68,8 +68,8 @@ export function ReportFilterDropdown({
           )}
         </Button>
       </PopoverTrigger>
-      <PopoverContent className="w-72 p-0" align="start">
-        <Command>
+      <PopoverContent className="w-72 p-0" align="start" aria-label={label}>
+        <Command label={t("Search…")}>
           {searchable && <CommandInput placeholder={t("Search…")} />}
           <CommandList>
             <CommandEmpty>{t("No results found.")}</CommandEmpty>
@@ -80,10 +80,21 @@ export function ReportFilterDropdown({
                   <CommandItem
                     key={option.id}
                     value={option.label}
+                    aria-checked={isSelected}
                     onSelect={() => toggle(option.id)}
                     className="gap-2"
                   >
-                    <Checkbox checked={isSelected} className="pointer-events-none" />
+                    {/* Only the look of a checkbox: the option itself carries the state, and a
+                        control inside an option can't be reached or named. */}
+                    <span
+                      aria-hidden="true"
+                      className={cn(
+                        "border-primary flex h-4 w-4 shrink-0 items-center justify-center rounded-sm border",
+                        isSelected && "bg-primary text-primary-foreground",
+                      )}
+                    >
+                      {isSelected && <Check className="h-3 w-3" />}
+                    </span>
                     {option.label}
                   </CommandItem>
                 );

@@ -200,5 +200,12 @@
   "Allow pop-ups for this site to see the preview.": "Allow pop-ups for this site to see the preview.",
   "Download PDF": "Download PDF",
   "Failed to download the PDF.": "Failed to download the PDF.",
-  "The PDF could not be produced, so the invoice was not issued. Try again later.": "The PDF could not be produced, so the invoice was not issued. Try again later."
+  "The PDF could not be produced, so the invoice was not issued. Try again later.": "The PDF could not be produced, so the invoice was not issued. Try again later.",
+  "{{name}}, line {{number}}": "{{name}}, line {{number}}",
+  "{{name}}, tax {{number}}": "{{name}}, tax {{number}}",
+  "{{name}}, reference {{number}}": "{{name}}, reference {{number}}",
+  "Delete line {{number}}": "Delete line {{number}}",
+  "Delete tax {{number}}": "Delete tax {{number}}",
+  "Remove reference {{number}}": "Remove reference {{number}}",
+  "Tax {{number}}": "Tax {{number}}"
 }

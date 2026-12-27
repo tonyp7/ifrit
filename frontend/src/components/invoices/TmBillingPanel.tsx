@@ -1,5 +1,5 @@
 import { CalendarIcon } from "lucide-react";
-import { useState } from "react";
+import { useState, useId } from "react";
 import type { DateRange as PickerRange } from "react-day-picker";
 import { useTranslation } from "react-i18next";
 
@@ -50,6 +50,7 @@ export function TmBillingPanel({
   disabled,
 }: TmBillingPanelProps) {
   const { t } = useTranslation(["invoices"]);
+  const fieldId = useId();
   const label = useServiceLineLabel(minorUnit);
   const [pickerOpen, setPickerOpen] = useState(false);
 
@@ -90,12 +91,12 @@ export function TmBillingPanel({
           {serviceLines.map((line) => (
             <div key={line.id} className="flex items-center gap-2">
               <Checkbox
-                id={`service_line_${line.id}`}
+                id={`${fieldId}-service_line_${line.id}`}
                 checked={selected.includes(line.id)}
                 disabled={disabled}
                 onCheckedChange={(checked) => toggle(line.id, checked === true)}
               />
-              <Label htmlFor={`service_line_${line.id}`} className="font-normal">
+              <Label htmlFor={`${fieldId}-service_line_${line.id}`} className="font-normal">
                 {label(line)}
               </Label>
             </div>
@@ -138,7 +139,7 @@ export function TmBillingPanel({
                 : t("Pick a period")}
             </Button>
           </PopoverTrigger>
-          <PopoverContent className="w-auto p-0" align="start">
+          <PopoverContent className="w-auto p-0" align="start" aria-label={t("Period")}>
             <Calendar
               mode="range"
               selected={pickerValue}

@@ -35,7 +35,7 @@ test(
       project.name,
     );
     await expect(page.getByRole("main")).toMatchAriaSnapshot(`
-      - heading "Supporting Documents" [level=3]
+      - heading "Supporting Documents" [level=2]
       - button "Upload File..."
     `);
     await expect(page.getByRole("button", { name: /^Delete file/ })).toHaveCount(0);

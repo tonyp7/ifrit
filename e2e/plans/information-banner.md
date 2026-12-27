@@ -43,7 +43,7 @@ Locators: the banner is a `status` holding M. On Configuration > General the car
    - expect: `main` now holds two statuses with M (the strip above the tabs, and the preview), without a reload
    - expect: Text "Not shown anywhere yet." is gone
 5. Click link "Timesheet".
-   - expect: A status in `main` shows M above the tabs "Week" and "Month"
+   - expect: A status in `main` shows M above the radios "Week" and "Month"
 6. In a new signed-out context, open `/login`.
    - expect: A status shows M above the textbox "Email"
    - expect: Button "Sign in" is shown

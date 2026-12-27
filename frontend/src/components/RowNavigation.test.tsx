@@ -255,7 +255,7 @@ describe("the tables inside the project form", () => {
   it("service lines: an empty name keeps its dash and is named for assistive technology", () => {
     const html = serviceLines([{ ...line, name: null }]);
     expect(html).toMatch(
-      /<button type="button"[^>]*aria-label="Edit service line"[^>]*>—<\/button>/,
+      /<button type="button"[^>]*aria-label="Edit service line, line 1"[^>]*>—<\/button>/,
     );
   });
 

@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, useId } from "react";
 import type { UseFormReturn } from "react-hook-form";
 import { useWatch } from "react-hook-form";
 import { useTranslation } from "react-i18next";
@@ -54,6 +54,7 @@ export function PayeeAccountFields({
   disabled,
 }: PayeeAccountFieldsProps) {
   const { t } = useTranslation(["invoices", "company", "projects"]);
+  const fieldId = useId();
   const {
     register,
     setValue,
@@ -87,9 +88,11 @@ export function PayeeAccountFields({
       <legend className="px-1 text-sm font-medium">{t("Payee account")}</legend>
       {!disabled && (
         <div className="flex flex-col gap-2">
-          <Label htmlFor="payee_pick">{t("Copy from the vendor's accounts")}</Label>
+          <Label htmlFor={`${fieldId}-payee_pick`}>
+            {t("Copy from the vendor's accounts")}
+          </Label>
           <Select onValueChange={pick} disabled={disabled || accounts.length === 0}>
-            <SelectTrigger id="payee_pick">
+            <SelectTrigger id={`${fieldId}-payee_pick`}>
               <SelectValue
                 placeholder={
                   accounts.length
@@ -140,7 +143,7 @@ export function PayeeAccountFields({
         <>
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div className="flex flex-col gap-2">
-              <Label htmlFor="payee_payment_means_code">
+              <Label htmlFor={`${fieldId}-payee_payment_means_code`}>
                 {t("Payment means", { ns: "company" })}
               </Label>
               <Select
@@ -156,7 +159,7 @@ export function PayeeAccountFields({
                   );
                 }}
               >
-                <SelectTrigger id="payee_payment_means_code">
+                <SelectTrigger id={`${fieldId}-payee_payment_means_code`}>
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -169,7 +172,9 @@ export function PayeeAccountFields({
               </Select>
             </div>
             <div className="flex flex-col gap-2">
-              <Label htmlFor="payee_account_scheme">{t("Scheme", { ns: "company" })}</Label>
+              <Label htmlFor={`${fieldId}-payee_account_scheme`}>
+                {t("Scheme", { ns: "company" })}
+              </Label>
               <Select
                 value={payee.account_scheme}
                 disabled={disabled}
@@ -177,7 +182,7 @@ export function PayeeAccountFields({
                   setValue("payee.account_scheme", value as AccountScheme, set)
                 }
               >
-                <SelectTrigger id="payee_account_scheme">
+                <SelectTrigger id={`${fieldId}-payee_account_scheme`}>
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -197,13 +202,13 @@ export function PayeeAccountFields({
 
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div className="flex flex-col gap-2">
-              <Label htmlFor="payee_account_identifier">
+              <Label htmlFor={`${fieldId}-payee_account_identifier`}>
                 {payee.account_scheme === "iban"
                   ? t("IBAN", { ns: "company" })
                   : t("Account number", { ns: "company" })}
               </Label>
               <Input
-                id="payee_account_identifier"
+                id={`${fieldId}-payee_account_identifier`}
                 aria-invalid={!!payeeErrors?.account_identifier}
                 maxLength={64}
                 {...register("payee.account_identifier")}
@@ -215,11 +220,11 @@ export function PayeeAccountFields({
               )}
             </div>
             <div className="flex flex-col gap-2">
-              <Label htmlFor="payee_account_name">
+              <Label htmlFor={`${fieldId}-payee_account_name`}>
                 {t("Account name", { ns: "company" })}
               </Label>
               <Input
-                id="payee_account_name"
+                id={`${fieldId}-payee_account_name`}
                 maxLength={255}
                 {...register("payee.account_name")}
               />
@@ -228,14 +233,16 @@ export function PayeeAccountFields({
 
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div className="flex flex-col gap-2">
-              <Label htmlFor="payee_currency_code">{t("Currency", { ns: "company" })}</Label>
+              <Label htmlFor={`${fieldId}-payee_currency_code`}>
+                {t("Currency", { ns: "company" })}
+              </Label>
               <Select
                 value={payee.currency_code}
                 disabled={disabled}
                 onValueChange={(value) => value && setValue("payee.currency_code", value, set)}
               >
                 <SelectTrigger
-                  id="payee_currency_code"
+                  id={`${fieldId}-payee_currency_code`}
                   aria-invalid={!!payeeErrors?.currency_code}
                 >
                   <SelectValue placeholder={t("Select a currency…", { ns: "company" })} />
@@ -256,9 +263,9 @@ export function PayeeAccountFields({
               )}
             </div>
             <div className="flex flex-col gap-2">
-              <Label htmlFor="payee_bic">{t("BIC", { ns: "company" })}</Label>
+              <Label htmlFor={`${fieldId}-payee_bic`}>{t("BIC", { ns: "company" })}</Label>
               <Input
-                id="payee_bic"
+                id={`${fieldId}-payee_bic`}
                 maxLength={11}
                 aria-invalid={!!payeeErrors?.bic}
                 {...register("payee.bic")}
@@ -270,12 +277,17 @@ export function PayeeAccountFields({
           </div>
 
           <div className="flex flex-col gap-2">
-            <Label htmlFor="payee_bank_name">{t("Bank name", { ns: "company" })}</Label>
-            <Input id="payee_bank_name" maxLength={255} {...register("payee.bank_name")} />
+            <Label htmlFor={`${fieldId}-payee_bank_name`}>
+              {t("Bank name", { ns: "company" })}
+            </Label>
+            <Input
+              id={`${fieldId}-payee_bank_name`}
+              maxLength={255}
+              {...register("payee.bank_name")}
+            />
           </div>
           <p className="text-sm font-medium">{t("Bank address", { ns: "company" })}</p>
           <AddressFields
-            idPrefix="payee_bank_"
             field={(name) => register(`payee.bank_address.${name}`)}
             country={{
               value: payee.bank_address.country_code,

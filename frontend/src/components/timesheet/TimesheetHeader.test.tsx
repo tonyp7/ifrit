@@ -39,3 +39,12 @@ describe("TimesheetHeader total", () => {
     expect(html).toContain("第 42 周");
   });
 });
+
+describe("TimesheetHeader period switch", () => {
+  it("is a named pair of choices that says which one is current", () => {
+    const html = render(0);
+    expect(html).toContain('aria-label="Period"');
+    expect(html).toMatch(/role="radio" aria-checked="true"[^>]*>Week</);
+    expect(html).toMatch(/role="radio" aria-checked="false"[^>]*>Month</);
+  });
+});

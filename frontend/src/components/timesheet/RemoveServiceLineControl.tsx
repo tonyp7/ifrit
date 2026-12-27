@@ -24,6 +24,8 @@ interface RemoveServiceLineControlProps {
   isUnassigned?: boolean;
   /** e.g. "August 2026" or "Week 34": same label the Shared Header shows. */
   periodLabel: string;
+  /** Which row this is, for the button's accessible name. */
+  rowName: string;
   /** No-dialog branch: no entries this period, purely a view-declutter action. */
   onRemove: () => void;
   /** Confirmed-destructive branch: clears every logged day this period, then
@@ -43,6 +45,7 @@ export function RemoveServiceLineControl({
   hasLockedEntries,
   isUnassigned = false,
   periodLabel,
+  rowName,
   onRemove,
   onConfirmedClear,
 }: RemoveServiceLineControlProps) {
@@ -73,7 +76,7 @@ export function RemoveServiceLineControl({
         type="button"
         variant="ghost"
         size="icon"
-        aria-label={t("Remove service line")}
+        aria-label={t("Remove service line: {{row}}", { row: rowName })}
         disabled={disabled}
         // Native `title` rather than the Radix Tooltip component: this is the only
         // disabled-with-explanation control in the timesheet, not worth wiring up a

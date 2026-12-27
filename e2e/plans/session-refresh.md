@@ -23,8 +23,8 @@ Cookies are `access_token` (path `/`) and `refresh_token` (path `/api/auth`); pa
 
 **Steps:**
 
-1. Sign in (textbox "Email", textbox "Password", button "Sign in"); click link "Configuration", then tab "Companies". - expect: Address `/configuration/companies` and the companies table is shown
+1. Sign in (textbox "Email", textbox "Password", button "Sign in"); click link "Configuration", then link "Companies". - expect: Address `/configuration/companies` and the companies table is shown
 2. Set a marker on `window` to detect a reload. - expect: The marker is set
 3. Remove only the `access_token` cookie with `context.clearCookies({ name: "access_token" })`. - expect: `refresh_token` is still present
-4. Start waiting for the response of `POST /api/auth/refresh`, click tab "Users", fill textbox "Search by name or login identity…" with the account's email. - expect: `POST /api/auth/refresh` answers 200 - expect: Text "1 user" and a row with the account's email - expect: No error, no sign-in screen; address `/configuration/users` - expect: The `access_token` cookie exists again
-5. Remove all cookies with `context.clearCookies()`, then click tab "Companies". - expect: Address `/login`, text "Sign in to Ifrit" - expect: The marker is still set (no full page reload)
+4. Start waiting for the response of `POST /api/auth/refresh`, click link "Users", fill textbox "Search by name or login identity…" with the account's email. - expect: `POST /api/auth/refresh` answers 200 - expect: Text "1 user" and a row with the account's email - expect: No error, no sign-in screen; address `/configuration/users` - expect: The `access_token` cookie exists again
+5. Remove all cookies with `context.clearCookies()`, then click link "Companies". - expect: Address `/login`, text "Sign in to Ifrit" - expect: The marker is still set (no full page reload)

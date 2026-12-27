@@ -1,5 +1,5 @@
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useMemo, useState } from "react";
+import { useMemo, useState, useId } from "react";
 import { useForm, useWatch } from "react-hook-form";
 import { useTranslation } from "react-i18next";
 import { z } from "zod";
@@ -80,6 +80,7 @@ export function AddressFormDialog({
   onSaved,
 }: AddressFormDialogProps) {
   const { t } = useTranslation(["company", "common"]);
+  const fieldId = useId();
   const [formError, setFormError] = useState<string | null>(null);
 
   const schema = useMemo(
@@ -150,12 +151,12 @@ export function AddressFormDialog({
         </DialogHeader>
         <form onSubmit={handleSubmit(onSubmit)} className="flex flex-col gap-4">
           <div className="flex flex-col gap-2">
-            <Label htmlFor="address_type">{t("Type")}</Label>
+            <Label htmlFor={`${fieldId}-address_type`}>{t("Type")}</Label>
             <Select
               value={addressType}
               onValueChange={(value) => setValue("address_type", value as AddressType)}
             >
-              <SelectTrigger id="address_type">
+              <SelectTrigger id={`${fieldId}-address_type`}>
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -184,11 +185,11 @@ export function AddressFormDialog({
 
           <div className="flex items-center gap-2">
             <Checkbox
-              id="is_primary"
+              id={`${fieldId}-is_primary`}
               checked={watchedIsPrimary}
               onCheckedChange={(checked) => setValue("is_primary", checked === true)}
             />
-            <Label htmlFor="is_primary">{t("Primary")}</Label>
+            <Label htmlFor={`${fieldId}-is_primary`}>{t("Primary")}</Label>
           </div>
 
           {formError && <p className="text-destructive text-sm">{formError}</p>}

@@ -79,7 +79,7 @@ export function InvoiceTaxesTable({
   disabled,
   stored,
 }: InvoiceTaxesTableProps) {
-  const { t } = useTranslation(["invoices", "common"]);
+  const { t } = useTranslation(["invoices", "common", "projects"]);
   const {
     control,
     register,
@@ -249,12 +249,20 @@ export function InvoiceTaxesTable({
             <Table className="min-w-[44rem]">
               <TableHeader>
                 <TableRow>
-                  {sortable && <TableHead className="w-10" />}
+                  {sortable && (
+                    <TableHead className="w-10">
+                      <span className="sr-only">{t("Order", { ns: "projects" })}</span>
+                    </TableHead>
+                  )}
                   <TableHead>{t("Tax")}</TableHead>
                   <TableHead className="w-56">{t("Applies to")}</TableHead>
                   <TableHead className="w-32">{t("Rate")}</TableHead>
                   <TableHead className="w-40">{t("Amount")}</TableHead>
-                  {!disabled && <TableHead className="w-10" />}
+                  {!disabled && (
+                    <TableHead className="w-10">
+                      <span className="sr-only">{t("Actions", { ns: "common" })}</span>
+                    </TableHead>
+                  )}
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -266,6 +274,8 @@ export function InvoiceTaxesTable({
                     const tax = taxes[index] ?? field;
                     const result = computed[index];
                     const rowErrors = errors.taxes?.[index];
+                    const numbered = (name: string) =>
+                      t("{{name}}, tax {{number}}", { name, number: index + 1 });
                     const amountValue = tax.amount_set_by_hand
                       ? tax.amount
                       : result?.amount !== null && result?.amount !== undefined
@@ -275,11 +285,12 @@ export function InvoiceTaxesTable({
                       <SortableRow
                         key={field.key}
                         id={field.key}
-                        description={tax.label || t("a tax")}
+                        description={numbered(tax.label || t("a tax"))}
                         sortable={sortable}
                       >
                         <TableCell className="align-top">
                           <TaxLabelCombobox
+                            name={t("Tax {{number}}", { number: index + 1 })}
                             value={tax.label}
                             invalid={!!rowErrors?.label}
                             disabled={disabled}
@@ -307,7 +318,7 @@ export function InvoiceTaxesTable({
                                 if (isTaxBaseMode(value)) setRow(index, "base_mode", value);
                               }}
                             >
-                              <SelectTrigger aria-label={t("Applies to")}>
+                              <SelectTrigger aria-label={numbered(t("Applies to"))}>
                                 <SelectValue />
                               </SelectTrigger>
                               <SelectContent>
@@ -340,7 +351,7 @@ export function InvoiceTaxesTable({
                           ) : (
                             <div className="flex items-center gap-1">
                               <Input
-                                aria-label={t("Rate")}
+                                aria-label={numbered(t("Rate"))}
                                 inputMode="decimal"
                                 className="text-right tabular-nums"
                                 disabled={disabled}
@@ -358,7 +369,7 @@ export function InvoiceTaxesTable({
                         </TableCell>
                         <TableCell className="align-top">
                           <Input
-                            aria-label={t("Amount")}
+                            aria-label={numbered(t("Amount"))}
                             inputMode="decimal"
                             className="text-right tabular-nums"
                             disabled={disabled}
@@ -380,7 +391,7 @@ export function InvoiceTaxesTable({
                                 variant="ghost"
                                 size="sm"
                                 className="h-6 w-6 p-0"
-                                aria-label={t("Calculate from the rate again")}
+                                aria-label={numbered(t("Calculate from the rate again"))}
                                 title={t("Calculate from the rate again")}
                                 disabled={disabled}
                                 onClick={() => backToRate(index)}
@@ -402,7 +413,7 @@ export function InvoiceTaxesTable({
                               variant="ghost"
                               size="sm"
                               className="h-8 w-8 p-0"
-                              aria-label={t("Delete tax")}
+                              aria-label={t("Delete tax {{number}}", { number: index + 1 })}
                               onClick={() => remove(index)}
                             >
                               <Trash2 className="h-4 w-4" aria-hidden="true" />

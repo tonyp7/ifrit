@@ -7,6 +7,7 @@ import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 import { lockedCellClass, serviceLineBorderColor } from "@/lib/timesheetColors";
 import { formatFullDate, formatWeekdayShort, isToday, toDayKey } from "@/lib/timesheetDates";
+import { hoursInputName, rowName } from "@/lib/timesheetNames";
 import { cellKey, formatHoursDisplay } from "@/lib/timesheetHours";
 import { shouldShowAddLineHint } from "@/lib/timesheetServiceLines";
 import type { EligibleServiceLine, EntryCell, ServiceLineRow } from "@/types/timesheet";
@@ -75,6 +76,7 @@ export function TimesheetMobileView({
 }: TimesheetMobileViewProps) {
   const { t } = useTranslation(["timesheet"]);
   const selectedDate = days.find((d) => toDayKey(d) === selectedKey) ?? days[0];
+  const selectedDateLabel = formatFullDate(selectedDate);
 
   return (
     <div className="flex flex-col md:hidden">
@@ -117,7 +119,7 @@ export function TimesheetMobileView({
 
       <div className="flex flex-col gap-4 p-4 pb-24">
         <div className="flex items-baseline justify-between">
-          <h2 className="text-base font-semibold">{formatFullDate(selectedDate)}</h2>
+          <h2 className="text-base font-semibold">{selectedDateLabel}</h2>
           <span className="text-sm font-medium">
             {t("{{hours}}h", { hours: formatHoursDisplay(dayTotal(selectedKey)) })}
           </span>
@@ -195,10 +197,11 @@ export function TimesheetMobileView({
                     )
                   }
                   className="w-20 text-right"
-                  aria-label={t("Hours")}
+                  aria-label={hoursInputName(t, line, selectedDateLabel)}
                 />
                 {isFullyLockedInPeriod && onToggleLock && (
                   <LockServiceLineControl
+                    rowName={rowName(t, line)}
                     isFullyLocked={isFullyLockedInPeriod(line.user_id, line.service_line_id)}
                     onToggle={() => onToggleLock(line.user_id, line.service_line_id)}
                   />
@@ -208,6 +211,7 @@ export function TimesheetMobileView({
                   onRemoveServiceLine &&
                   onClearAndRemoveServiceLine && (
                     <RemoveServiceLineControl
+                      rowName={rowName(t, line)}
                       hasEntries={hasEntriesInPeriod(line.user_id, line.service_line_id)}
                       hasLockedEntries={hasLockedEntriesInPeriod(
                         line.user_id,

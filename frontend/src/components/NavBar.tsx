@@ -52,6 +52,7 @@ export function NavBar() {
   return (
     <TooltipProvider delayDuration={200}>
       <nav
+        aria-label={t("Main navigation")}
         className={cn(
           "bg-card fixed inset-x-0 bottom-0 z-40 flex h-14 flex-row items-center justify-around border-t",
           "md:inset-y-0 md:right-auto md:left-0 md:h-full md:w-14 md:flex-col md:justify-start md:gap-2 md:border-t-0 md:border-r md:py-4",

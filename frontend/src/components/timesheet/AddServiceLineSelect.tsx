@@ -22,7 +22,7 @@ export function AddServiceLineSelect({ options, onAdd }: AddServiceLineSelectPro
 
   return (
     <Select value="" onValueChange={onAdd}>
-      <SelectTrigger className="w-full sm:w-80">
+      <SelectTrigger className="w-full sm:w-80" aria-label={t("Add service line")}>
         <Plus className="mr-1 h-4 w-4 shrink-0" aria-hidden="true" />
         <SelectValue placeholder={t("Add service line")} />
       </SelectTrigger>

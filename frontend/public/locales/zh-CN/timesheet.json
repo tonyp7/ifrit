@@ -54,5 +54,11 @@
   "{{hours}}h": "{{hours}}小时",
   "Total: {{hours}}": "合计：{{hours}}",
   "Today: <strong>{{hours}}</strong>": "今天：<strong>{{hours}}</strong>",
-  "Month to date: <strong>{{hours}}</strong>": "本月累计：<strong>{{hours}}</strong>"
+  "Month to date: <strong>{{hours}}</strong>": "本月累计：<strong>{{hours}}</strong>",
+  "{{date}}, {{project}}, {{line}}: hours": "{{date}}，{{project}}，{{line}}：小时",
+  "{{date}}, {{consultant}}, {{project}}, {{line}}: hours": "{{date}}，{{consultant}}，{{project}}，{{line}}：小时",
+  "Lock service line: {{row}}": "锁定服务项目：{{row}}",
+  "Unlock service line: {{row}}": "解锁服务项目：{{row}}",
+  "Remove service line: {{row}}": "移除服务项目：{{row}}",
+  "Period": "期间"
 }

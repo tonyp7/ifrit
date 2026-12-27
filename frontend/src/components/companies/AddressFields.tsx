@@ -1,3 +1,4 @@
+import { useId } from "react";
 import type { UseFormRegisterReturn } from "react-hook-form";
 import { useTranslation } from "react-i18next";
 
@@ -12,8 +13,6 @@ interface AddressFieldsProps {
   /** The country is a picker, not a text input, so the parent passes its value and setter. */
   country: { value: string; onChange: (code: string) => void };
   errors: Partial<Record<AddressFieldName, string | undefined>>;
-  /** Prepended to every input id, so two address blocks can share a page. */
-  idPrefix?: string;
 }
 
 /**
@@ -21,9 +20,10 @@ interface AddressFieldsProps {
  * country code. Shared by every dialog that edits an address so their fields, labels and
  * layout cannot drift apart; the address type and primary flag stay with each dialog.
  */
-export function AddressFields({ field, country, errors, idPrefix = "" }: AddressFieldsProps) {
+export function AddressFields({ field, country, errors }: AddressFieldsProps) {
   const { t } = useTranslation(["company", "common"]);
-  const id = (name: AddressFieldName) => `${idPrefix}${name}`;
+  const fieldId = useId();
+  const id = (name: AddressFieldName) => `${fieldId}-${name}`;
 
   return (
     <>

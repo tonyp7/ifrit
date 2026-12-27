@@ -149,5 +149,9 @@
   "To pick up a reference, press Space or Enter. Use the arrow keys to move it, Space or Enter to drop it, or Escape to cancel.": "要拾取参考号，请按空格键或回车键。使用方向键移动，按空格键或回车键放下，按 Esc 键取消。",
   "Search companies…": "搜索公司…",
   "No company found.": "未找到公司。",
-  "First {{count}} shown. Type to narrow the list.": "仅显示前 {{count}} 个。请输入内容以缩小范围。"
+  "First {{count}} shown. Type to narrow the list.": "仅显示前 {{count}} 个。请输入内容以缩小范围。",
+  "Add project reference": "添加项目参考号",
+  "{{name}}, line {{number}}": "{{name}}，第 {{number}} 行",
+  "Add tag to {{file}}": "为 {{file}} 添加标签",
+  "Remove tag {{tag}} from {{file}}": "从 {{file}} 移除标签 {{tag}}"
 }

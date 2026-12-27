@@ -44,5 +44,6 @@
   "Administrator": "管理员",
   "Manager": "经理",
   "Consultant": "顾问",
-  "Billing": "财务"
+  "Billing": "财务",
+  "Password strength": "密码强度"
 }

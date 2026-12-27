@@ -43,5 +43,7 @@
   "Search countries…": "Search countries…",
   "No country found.": "No country found.",
   "Drag to reorder {{name}}": "Drag to reorder {{name}}",
-  "View": "View"
+  "View": "View",
+  "Actions for {{name}}": "Actions for {{name}}",
+  "Main navigation": "Main navigation"
 }
