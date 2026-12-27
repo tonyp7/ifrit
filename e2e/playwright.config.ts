@@ -33,6 +33,9 @@ export default defineConfig({
     locale: "en-US",
     timezoneId: "UTC",
     trace: "on-first-retry",
+    // To watch a test at a human pace, uncomment the line below and set E2E_SLOWMO to the
+    // milliseconds to pause after each browser action. It slows headless runs too.
+    // launchOptions: { slowMo: Number(process.env.E2E_SLOWMO ?? 0) },
   },
   projects: [
     { name: "setup", testMatch: /.*\.setup\.ts/ },
