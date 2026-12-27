@@ -61,3 +61,19 @@ The project combobox lists every invoiceable project (no paging); pick the seede
    - expect: The row containing <number> has a link <number>, cell "Void", the project name, the client name and "800.00 EUR"
 10. In that row click button "Actions".
     - expect: Menu with menuitems "View", "Duplicate" and "Download PDF"; no "Delete"
+
+#### 1.2. Open a draft from the list
+
+**File:** `e2e/tests/invoicing/open-draft.spec.ts`
+
+Desktop and phone. `@smoke @phone`. Preconditions: a billable engagement and a draft of one line made through the API (`createDraftInvoice`), signed in as a new account with role billing.
+
+A draft has no number, so the link in its Number cell has no text and measures nothing; its overlay covers the row. Click the row: a click aimed at the link is refused as not visible.
+
+**Steps:**
+
+1. On `/invoices`, fill textbox "Search invoices…" with the seeded project's name.
+   - expect: The row holding the link "Edit invoice for <project name>" has an empty first cell
+2. Click that row.
+   - expect: The address is `/invoices/<id of the draft>`
+   - expect: Level-1 heading "Edit invoice"
