@@ -41,6 +41,8 @@ test(
       "No service lines added yet. Use “Add service line” below to start logging time.",
     );
     const removeLine = page.getByRole("button", { name: "Remove service line" });
+    // The phone's bottom bar.
+    const monthToDate = page.getByText("Month to date:");
 
     // 1. Sign in as the consultant and open the timesheet.
     await signIn(page.request, consultant);
@@ -78,6 +80,7 @@ test(
     await expect(visibleText("Total: 7.5h")).toBeVisible();
     if (isMobile) {
       await expect(todayChip).toHaveAccessibleName(/ 7\.5h$/);
+      await expect(monthToDate).toHaveText("Month to date: 7.5h");
     } else {
       await expect(row.getByRole("cell", { name: "7.5h", exact: true })).toBeVisible();
     }
@@ -90,6 +93,9 @@ test(
     await hours.press("Tab");
     expect((await saved).status()).toBe(200);
     await expect(hours).toHaveValue("7.5");
+    if (isMobile) {
+      await expect(monthToDate).toHaveText("Month to date: 7.5h");
+    }
 
     // 6. Reload.
     await page.reload();
@@ -108,7 +114,7 @@ test(
       await expect(visibleText(line.name)).toBeVisible();
       await expect(hours).toHaveValue("7.5");
       await expect(page.getByText("Today:")).toHaveText("Today: 7.5h");
-      await expect(page.getByText("Month to date:")).toHaveText("Month to date: 7.5h");
+      await expect(monthToDate).toHaveText("Month to date: 7.5h");
     }
   },
 );

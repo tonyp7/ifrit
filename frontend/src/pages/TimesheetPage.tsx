@@ -37,7 +37,8 @@ export function TimesheetPage() {
 
   const [initialEntries, setInitialEntries] = useState<TimeEntry[]>([]);
   const [eligibleLines, setEligibleLines] = useState<EligibleServiceLine[]>([]);
-  const [monthToDateTotal, setMonthToDateTotal] = useState(0);
+  // What the server holds from the 1st of the selected day's month through that day.
+  const [monthEntries, setMonthEntries] = useState<TimeEntry[]>([]);
 
   const days = useMemo(() => getPeriodDays(periodType, periodDate), [periodType, periodDate]);
 
@@ -61,15 +62,21 @@ export function TimesheetPage() {
       });
   }, [days, t]);
 
+  const monthStartKey = toDayKey(startOfMonth(parseDayKey(selectedKey)));
+
   useEffect(() => {
-    const selectedDate = parseDayKey(selectedKey);
-    const start = toDayKey(startOfMonth(selectedDate));
-    listTimeEntries(start, selectedKey)
-      .then((res) => setMonthToDateTotal(sumHours(res.items.map((i) => i.hours))))
+    let superseded = false;
+    listTimeEntries(monthStartKey, selectedKey)
+      .then((res) => {
+        if (!superseded) setMonthEntries(res.items);
+      })
       .catch(() => {
-        // Non-critical summary figure: a failed fetch just leaves the last known total.
+        // Non-critical summary figure: a failed fetch just keeps the last known entries.
       });
-  }, [selectedKey]);
+    return () => {
+      superseded = true;
+    };
+  }, [monthStartKey, selectedKey]);
 
   const {
     entries,
@@ -88,6 +95,17 @@ export function TimesheetPage() {
     handleCellFocus,
     handleCellBlur,
   } = useTimesheetGrid({ days, initialEntries, eligibleLines, rowOwnerId: user?.id ?? "" });
+
+  // Days on screen are counted from the grid, so the figure follows edits as they are made and
+  // never waits on a save. Only the rest of the month comes from what was fetched.
+  const inMonthToDate = (dayKey: string) => dayKey >= monthStartKey && dayKey <= selectedKey;
+  const dayKeys = days.map(toDayKey);
+  const monthToDateTotal =
+    sumHours(
+      monthEntries
+        .filter((e) => inMonthToDate(e.date) && !dayKeys.includes(e.date))
+        .map((e) => e.hours),
+    ) + dayKeys.filter(inMonthToDate).reduce((sum, dayKey) => sum + dayTotal(dayKey), 0);
 
   // Same label TimesheetHeader itself shows (e.g. "August 2026" / "Week 34"): used
   // by the "Removing a service line" confirmation dialog to name exactly the range
