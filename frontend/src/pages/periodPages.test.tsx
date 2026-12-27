@@ -1,8 +1,12 @@
 // @vitest-environment jsdom
 import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { type ComponentProps, Fragment } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import type { TimesheetMobileView as MobileView } from "@/components/timesheet/TimesheetMobileView";
+import { toDayKey } from "@/lib/timesheetDates";
+import { cellKey } from "@/lib/timesheetHours";
 import { ReportingPage } from "@/pages/ReportingPage";
 import { TimesheetPage } from "@/pages/TimesheetPage";
 
@@ -12,6 +16,7 @@ const api = vi.hoisted(() => ({
   getReportFilters: vi.fn(),
   getTimesheetReport: vi.fn(),
   exportTimesheetReport: vi.fn(),
+  upsertTimeEntries: vi.fn(),
 }));
 
 vi.mock("@/api/timeEntries", () => ({
@@ -20,7 +25,7 @@ vi.mock("@/api/timeEntries", () => ({
   getReportFilters: api.getReportFilters,
   getTimesheetReport: api.getTimesheetReport,
   exportTimesheetReport: api.exportTimesheetReport,
-  upsertTimeEntries: vi.fn(),
+  upsertTimeEntries: api.upsertTimeEntries,
   setServiceLineLock: vi.fn(),
 }));
 vi.mock("@/lib/download", () => ({ downloadBlob: vi.fn() }));
@@ -40,7 +45,37 @@ vi.mock("@/components/timesheet/TimesheetHeader", () => ({
   ),
 }));
 vi.mock("@/components/timesheet/TimesheetMobileView", () => ({
-  TimesheetMobileView: () => null,
+  TimesheetMobileView: (props: ComponentProps<typeof MobileView>) => (
+    <>
+      <p data-testid="month-to-date">{props.monthToDateTotal}</p>
+      {props.days.map((day) => (
+        <button key={toDayKey(day)} onClick={() => props.onSelectDay(toDayKey(day))}>
+          day {toDayKey(day)}
+        </button>
+      ))}
+      {props.serviceLines.map(({ user_id, service_line_id }) => {
+        const cell = [user_id, service_line_id, props.selectedKey] as const;
+        return (
+          <Fragment key={service_line_id}>
+            <input
+              aria-label="hours"
+              value={props.entries[cellKey(...cell)]?.hours ?? ""}
+              onChange={(e) => props.onCellChange(...cell, e.target.value)}
+              onFocus={() => props.onCellFocus(...cell)}
+              onBlur={() => props.onCellBlur(...cell, false)}
+            />
+            <button
+              onClick={() =>
+                void props.onClearAndRemoveServiceLine?.(user_id, service_line_id)
+              }
+            >
+              remove line
+            </button>
+          </Fragment>
+        );
+      })}
+    </>
+  ),
 }));
 vi.mock("@/components/timesheet/TimesheetDesktopGrid", () => ({
   TimesheetDesktopGrid: (props: { onFocusDay: (key: string) => void }) => (
@@ -168,6 +203,143 @@ describe("TimesheetPage", () => {
     await waitFor(() =>
       expect(api.listTimeEntries).toHaveBeenCalledWith("2026-02-23", "2026-03-01"),
     );
+  });
+});
+
+describe("TimesheetPage month to date on a phone", () => {
+  const entry = (date: string, hours: string) => ({
+    id: date,
+    service_line_id: "l1",
+    service_line_name: "Line",
+    project_id: "p1",
+    project_name: "Alpha",
+    date,
+    hours,
+    is_locked: false,
+  });
+  // What the server holds; each request is answered with the part inside its range.
+  let stored: ReturnType<typeof entry>[];
+  const answer = (start: string, end: string) =>
+    Promise.resolve({ items: stored.filter((e) => e.date >= start && e.date <= end) });
+  const total = () => screen.getByTestId("month-to-date").textContent;
+  const selectDay = (key: string) =>
+    userEvent.click(screen.getByRole("button", { name: `day ${key}` }));
+  const hoursInput = () => screen.findByRole("textbox", { name: "hours" });
+
+  // Renders the page, which opens on the week of Monday 16 March, and moves to Wednesday 18.
+  async function openOnWednesday() {
+    render(<TimesheetPage />);
+    await hoursInput();
+    await selectDay("2026-03-18");
+  }
+
+  beforeEach(() => {
+    window.matchMedia = ((query: string) => ({
+      matches: false,
+      media: query,
+      addEventListener: () => undefined,
+      removeEventListener: () => undefined,
+    })) as unknown as typeof window.matchMedia;
+    stored = [entry("2026-03-18", "2")];
+    api.listTimeEntries.mockImplementation(answer);
+    api.listEligibleServiceLines.mockResolvedValue({ items: [entry("2026-03-18", "0")] });
+    // A save that is still on its way, unless a test answers it.
+    api.upsertTimeEntries.mockReturnValue(new Promise(() => undefined));
+  });
+
+  it("counts hours as they are typed", async () => {
+    await openOnWednesday();
+    await waitFor(() => expect(total()).toBe("2"));
+
+    await userEvent.clear(await hoursInput());
+    await userEvent.type(await hoursInput(), "7.5");
+
+    expect(total()).toBe("7.5");
+  });
+
+  it("drops the hours of a cleared input", async () => {
+    await openOnWednesday();
+    await waitFor(() => expect(total()).toBe("2"));
+
+    await userEvent.clear(await hoursInput());
+
+    expect(total()).toBe("0");
+  });
+
+  it("drops the hours of a removed service line", async () => {
+    api.upsertTimeEntries.mockResolvedValue([
+      {
+        service_line_id: "l1",
+        date: "2026-03-18",
+        ok: true,
+        entry: null,
+        error: null,
+      },
+    ]);
+    await openOnWednesday();
+    await waitFor(() => expect(total()).toBe("2"));
+
+    await userEvent.click(screen.getByRole("button", { name: "remove line" }));
+
+    await waitFor(() => expect(total()).toBe("0"));
+  });
+
+  it("leaves out days after the selected day", async () => {
+    stored = [entry("2026-03-18", "2"), entry("2026-03-19", "4")];
+    await openOnWednesday();
+
+    await waitFor(() => expect(total()).toBe("2"));
+    await selectDay("2026-03-19");
+    await waitFor(() => expect(total()).toBe("6"));
+  });
+
+  it("counts days before the week shown once", async () => {
+    stored = [entry("2026-03-02", "3"), entry("2026-03-16", "1"), entry("2026-03-18", "2")];
+    await openOnWednesday();
+
+    await waitFor(() => expect(total()).toBe("6"));
+  });
+
+  it("leaves out the earlier month of a week that spans two", async () => {
+    vi.setSystemTime(new Date("2026-04-01T12:00:00"));
+    stored = [entry("2026-03-31", "5"), entry("2026-04-01", "2")];
+    render(<TimesheetPage />);
+    await hoursInput();
+
+    await selectDay("2026-04-01");
+
+    await waitFor(() => expect(total()).toBe("2"));
+  });
+
+  it("counts typed hours when another day is selected while they are being saved", async () => {
+    await openOnWednesday();
+    await userEvent.clear(await hoursInput());
+    await userEvent.type(await hoursInput(), "4");
+
+    // Leaving the input starts the save, and the server still answers with the old hours.
+    await selectDay("2026-03-19");
+
+    await waitFor(() =>
+      expect(api.listTimeEntries).toHaveBeenCalledWith("2026-03-01", "2026-03-19"),
+    );
+    expect(api.upsertTimeEntries).toHaveBeenCalledTimes(1);
+    expect(total()).toBe("4");
+  });
+
+  it("ignores a late response for an earlier selection", async () => {
+    stored = [entry("2026-03-02", "3")];
+    const late = deferred<{ items: ReturnType<typeof entry>[] }>();
+    api.listTimeEntries.mockImplementation((start: string, end: string) =>
+      start === "2026-03-01" && end === "2026-03-16" ? late.promise : answer(start, end),
+    );
+    render(<TimesheetPage />);
+    await screen.findByRole("button", { name: "day 2026-03-18" });
+    await selectDay("2026-03-18");
+    await waitFor(() => expect(total()).toBe("3"));
+
+    await act(async () => late.resolve({ items: [] }));
+
+    expect(total()).toBe("3");
   });
 });
 
