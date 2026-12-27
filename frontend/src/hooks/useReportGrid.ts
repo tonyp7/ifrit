@@ -211,13 +211,18 @@ export function useReportGrid({ days, rows }: UseReportGridOptions) {
 
     const corrected = normalizeHours(entries[key]?.hours ?? "", baseline || "0");
 
+    // Writing the shown value back would redraw the grid for nothing: most cells lose focus
+    // without having been touched.
+    const shown = entries[key]?.hours;
     if (Number(corrected) === 0) {
-      setEntries((prev) => {
-        const next = { ...prev };
-        delete next[key];
-        return next;
-      });
-    } else {
+      if (shown !== undefined) {
+        setEntries((prev) => {
+          const next = { ...prev };
+          delete next[key];
+          return next;
+        });
+      }
+    } else if (shown !== corrected) {
       setEntries((prev) => ({ ...prev, [key]: { hours: corrected, is_locked: false } }));
     }
 

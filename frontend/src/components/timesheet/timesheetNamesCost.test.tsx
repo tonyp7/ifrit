@@ -6,8 +6,8 @@ import { TimesheetDesktopGrid } from "@/components/timesheet/TimesheetDesktopGri
 import { formatFullDate } from "@/lib/timesheetDates";
 import type { ServiceLineRow } from "@/types/timesheet";
 
-// A report can hold thousands of cells and is redrawn on every click, so what a cell's name
-// costs matters: writing a date out, and above all making the formatter for it.
+// A report can hold thousands of cells, all drawn again whenever another period is shown, so
+// what a cell's name costs matters: writing a date out, and above all making the formatter.
 const written = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/timesheetDates", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/lib/timesheetDates")>();
