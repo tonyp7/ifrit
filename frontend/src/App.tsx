@@ -3,6 +3,7 @@ import { Navigate, Route, Routes } from "react-router";
 
 import { AppLayout } from "@/components/AppLayout";
 import { ConfigurationLayout } from "@/components/ConfigurationLayout";
+import { ListStateScope } from "@/components/ListStateScope";
 import { ProtectedRoute } from "@/components/ProtectedRoute";
 import { RequireRoles } from "@/components/RequireRoles";
 import { LoginPage } from "@/pages/LoginPage";
@@ -64,15 +65,21 @@ export default function App() {
           <Route element={<RequireRoles roles={["manager"]} />}>
             <Route path="/reporting" element={<ReportingPage />} />
           </Route>
+          {/* Each list shares a scope with its create and edit screens, which keeps the list's
+              page, search and filters until the user leaves them. */}
           <Route element={<RequireRoles roles={["manager"]} />}>
-            <Route path="/projects" element={<ProjectsPage />} />
-            <Route path="/projects/new" element={<ProjectFormPage />} />
-            <Route path="/projects/:projectId" element={<ProjectFormPage />} />
+            <Route path="/projects" element={<ListStateScope section="projects" />}>
+              <Route index element={<ProjectsPage />} />
+              <Route path="new" element={<ProjectFormPage />} />
+              <Route path=":projectId" element={<ProjectFormPage />} />
+            </Route>
           </Route>
           <Route element={<RequireRoles roles={["billing"]} />}>
-            <Route path="/invoices" element={<InvoicesPage />} />
-            <Route path="/invoices/new" element={<InvoiceFormPage />} />
-            <Route path="/invoices/:invoiceId" element={<InvoiceFormPage />} />
+            <Route path="/invoices" element={<ListStateScope section="invoices" />}>
+              <Route index element={<InvoicesPage />} />
+              <Route path="new" element={<InvoiceFormPage />} />
+              <Route path=":invoiceId" element={<InvoiceFormPage />} />
+            </Route>
           </Route>
           <Route element={<RequireRoles roles={["administrator"]} />}>
             {/* Bare /configuration redirects to the default tab; unknown sub-paths still
@@ -80,12 +87,16 @@ export default function App() {
             <Route path="/configuration" element={<ConfigurationLayout />}>
               <Route index element={<Navigate to="general" replace />} />
               <Route path="general" element={<ConfigurationGeneralPage />} />
-              <Route path="companies" element={<CompaniesListPage />} />
-              <Route path="companies/new" element={<CompanyFormPage />} />
-              <Route path="companies/:companyId" element={<CompanyFormPage />} />
-              <Route path="users" element={<UsersPage />} />
-              <Route path="users/new" element={<UserFormPage />} />
-              <Route path="users/:userId" element={<UserFormPage />} />
+              <Route path="companies" element={<ListStateScope section="companies" />}>
+                <Route index element={<CompaniesListPage />} />
+                <Route path="new" element={<CompanyFormPage />} />
+                <Route path=":companyId" element={<CompanyFormPage />} />
+              </Route>
+              <Route path="users" element={<ListStateScope section="users" />}>
+                <Route index element={<UsersPage />} />
+                <Route path="new" element={<UserFormPage />} />
+                <Route path=":userId" element={<UserFormPage />} />
+              </Route>
               <Route path="invoices" element={<ConfigurationInvoicesPage />} />
             </Route>
           </Route>

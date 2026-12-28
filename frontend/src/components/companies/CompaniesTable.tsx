@@ -37,10 +37,11 @@ import { features } from "@/components/data-table/features";
 import { RowLink } from "@/components/data-table/RowControl";
 import { toSortParams } from "@/components/data-table/sorting";
 import { ApiError } from "@/api/client";
+import { useKeptSearch } from "@/hooks/useKeptSearch";
+import { useKeptState } from "@/hooks/useKeptState";
+import { lastExistingPage } from "@/lib/pagination";
 import { deactivateCompany, duplicateCompany, listCompanies } from "@/api/companies";
 import type { CompanyListItem } from "@/types/company";
-
-const SEARCH_DEBOUNCE_MS = 300;
 
 /** The company's legal name, as the link that opens its form from anywhere on the row. */
 export function CompanyNameCell({ id, legalName }: { id: string; legalName: string }) {
@@ -54,9 +55,8 @@ export function CompaniesTable() {
   const [items, setItems] = useState<CompanyListItem[]>([]);
   const [total, setTotal] = useState(0);
   const [pageSize, setPageSize] = useState(50);
-  const [page, setPage] = useState(1);
-  const [searchInput, setSearchInput] = useState("");
-  const [search, setSearch] = useState("");
+  const [page, setPage] = useKeptState("page", 1);
+  const { searchInput, setSearchInput, search } = useKeptSearch(() => setPage(1));
   const [error, setError] = useState<string | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<CompanyListItem | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
@@ -65,7 +65,7 @@ export function CompaniesTable() {
   // components/data-table/sorting.ts): this table is also server-paginated, so a
   // client-side-only sort would only ever reorder whatever page is already in
   // memory, not the whole dataset.
-  const [sorting, setSorting] = useState<SortingState>([]);
+  const [sorting, setSorting] = useKeptState<SortingState>("sorting", []);
 
   // A changed sort target/direction changes what "page 1" even means: same reasoning as the
   // search-resets-page-to-1 reset above. Done in the change handler, not an effect, so the new
@@ -75,22 +75,16 @@ export function CompaniesTable() {
     setPage(1);
   };
 
-  // Debounce the search input before it drives the actual (server-side) filter:
-  // kept manual/server-driven rather than tanstack's client-side row filtering,
-  // since results are paginated server-side.
-  useEffect(() => {
-    const handle = setTimeout(() => {
-      setSearch(searchInput);
-      setPage(1);
-    }, SEARCH_DEBOUNCE_MS);
-    return () => clearTimeout(handle);
-  }, [searchInput]);
-
   useEffect(() => {
     let cancelled = false;
     listCompanies({ search: search || undefined, page, ...toSortParams(sorting) })
       .then((response) => {
         if (cancelled) return;
+        const previous = lastExistingPage(page, response);
+        if (previous !== null) {
+          setPage(previous);
+          return;
+        }
         setError(null);
         setItems(response.items);
         setTotal(response.total);
@@ -103,7 +97,7 @@ export function CompaniesTable() {
     return () => {
       cancelled = true;
     };
-  }, [search, page, sorting, refreshToken, t]);
+  }, [search, page, sorting, refreshToken, t, setPage]);
 
   async function handleDuplicate(company: CompanyListItem) {
     try {
