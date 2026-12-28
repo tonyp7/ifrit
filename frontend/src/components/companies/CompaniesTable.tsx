@@ -37,12 +37,11 @@ import { features } from "@/components/data-table/features";
 import { RowLink } from "@/components/data-table/RowControl";
 import { toSortParams } from "@/components/data-table/sorting";
 import { ApiError } from "@/api/client";
+import { useKeptSearch } from "@/hooks/useKeptSearch";
 import { useKeptState } from "@/hooks/useKeptState";
 import { lastExistingPage } from "@/lib/pagination";
 import { deactivateCompany, duplicateCompany, listCompanies } from "@/api/companies";
 import type { CompanyListItem } from "@/types/company";
-
-const SEARCH_DEBOUNCE_MS = 300;
 
 /** The company's legal name, as the link that opens its form from anywhere on the row. */
 export function CompanyNameCell({ id, legalName }: { id: string; legalName: string }) {
@@ -57,8 +56,7 @@ export function CompaniesTable() {
   const [total, setTotal] = useState(0);
   const [pageSize, setPageSize] = useState(50);
   const [page, setPage] = useKeptState("page", 1);
-  const [searchInput, setSearchInput] = useKeptState("searchInput", "");
-  const [search, setSearch] = useKeptState("search", "");
+  const { searchInput, setSearchInput, search } = useKeptSearch(() => setPage(1));
   const [error, setError] = useState<string | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<CompanyListItem | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
@@ -76,20 +74,6 @@ export function CompaniesTable() {
     setSorting(updater);
     setPage(1);
   };
-
-  // Debounce the search input before it drives the actual (server-side) filter:
-  // kept manual/server-driven rather than tanstack's client-side row filtering,
-  // since results are paginated server-side.
-  useEffect(() => {
-    // Nothing new was typed. Without this, coming back to the list with its search and page
-    // restored would send it to page 1.
-    if (searchInput === search) return;
-    const handle = setTimeout(() => {
-      setSearch(searchInput);
-      setPage(1);
-    }, SEARCH_DEBOUNCE_MS);
-    return () => clearTimeout(handle);
-  }, [searchInput, search, setSearch, setPage]);
 
   useEffect(() => {
     let cancelled = false;

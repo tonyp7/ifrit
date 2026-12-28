@@ -12,6 +12,7 @@ import { useNavigate } from "react-router";
 import { toast } from "sonner";
 
 import { ApiError } from "@/api/client";
+import { useKeptSearch } from "@/hooks/useKeptSearch";
 import { useKeptState } from "@/hooks/useKeptState";
 import { useStableCallback } from "@/hooks/useStableCallback";
 import { lastExistingPage } from "@/lib/pagination";
@@ -339,9 +340,6 @@ export function InvoicesTableView({
   );
 }
 
-// Same pause as the Projects and Users searches: a request per keystroke is wasted work.
-const SEARCH_DEBOUNCE_MS = 300;
-
 export function InvoicesTable() {
   const navigate = useNavigate();
   const { t } = useTranslation(["invoices", "common"]);
@@ -351,8 +349,7 @@ export function InvoicesTable() {
   const [pageSize, setPageSize] = useState(50);
   const [page, setPage] = useKeptState("page", 1);
   const [sorting, setSorting] = useKeptState<SortingState>("sorting", []);
-  const [searchInput, setSearchInput] = useKeptState("searchInput", "");
-  const [search, setSearch] = useKeptState("search", "");
+  const { searchInput, setSearchInput, search } = useKeptSearch(() => setPage(1));
   const [projectFilter, setProjectFilter] = useKeptState<string[]>("projectFilter", []);
   // Lasts until the Invoices section is left, like the Projects list.
   const [columnVisibility, setColumnVisibility] = useKeptState<ColumnVisibilityState>(
@@ -396,18 +393,6 @@ export function InvoicesTable() {
     setProjectFilter(projectFilter.filter((id) => offered.has(id)));
     setPage(1);
   });
-
-  // A search changes what page 1 is, so the page resets with it.
-  useEffect(() => {
-    // Nothing new was typed. Without this, coming back to the list with its search and page
-    // restored would send it to page 1.
-    if (searchInput === search) return;
-    const handle = setTimeout(() => {
-      setSearch(searchInput);
-      setPage(1);
-    }, SEARCH_DEBOUNCE_MS);
-    return () => clearTimeout(handle);
-  }, [searchInput, search, setSearch, setPage]);
 
   useEffect(() => {
     let cancelled = false;

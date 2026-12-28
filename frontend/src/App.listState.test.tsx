@@ -1,9 +1,8 @@
 // @vitest-environment jsdom
 import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import i18n from "i18next";
 import { Link, MemoryRouter, Outlet } from "react-router";
-import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import App from "@/App";
 
@@ -124,11 +123,6 @@ const twoPages = (item: Record<string, unknown>) => ({
   items: [item],
   total: 51,
   page_size: 50,
-});
-
-// The users table asks the common strings for its name column, which do not have it.
-beforeAll(() => {
-  i18n.addResource("en", "common", "Name", "Name");
 });
 
 beforeEach(() => {
