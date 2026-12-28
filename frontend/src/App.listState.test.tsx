@@ -191,6 +191,15 @@ describe.each(LISTS)("the $name list", ({ path, nav, list, item, open, sortColum
     expect(lastQuery()).toEqual(before);
   });
 
+  it("returns to page 1 when a new search applies", async () => {
+    const user = await arrangeSecondPage();
+
+    await user.type(searchBox(), "s");
+    await pastSearchDelay();
+
+    await waitFor(() => expect(lastQuery()).toMatchObject({ page: 1, search: "rows" }));
+  });
+
   it("starts afresh after the section is left", async () => {
     const user = await arrangeSecondPage();
 
