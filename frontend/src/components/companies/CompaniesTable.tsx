@@ -37,6 +37,8 @@ import { features } from "@/components/data-table/features";
 import { RowLink } from "@/components/data-table/RowControl";
 import { toSortParams } from "@/components/data-table/sorting";
 import { ApiError } from "@/api/client";
+import { useKeptState } from "@/hooks/useKeptState";
+import { lastExistingPage } from "@/lib/pagination";
 import { deactivateCompany, duplicateCompany, listCompanies } from "@/api/companies";
 import type { CompanyListItem } from "@/types/company";
 
@@ -54,9 +56,9 @@ export function CompaniesTable() {
   const [items, setItems] = useState<CompanyListItem[]>([]);
   const [total, setTotal] = useState(0);
   const [pageSize, setPageSize] = useState(50);
-  const [page, setPage] = useState(1);
-  const [searchInput, setSearchInput] = useState("");
-  const [search, setSearch] = useState("");
+  const [page, setPage] = useKeptState("page", 1);
+  const [searchInput, setSearchInput] = useKeptState("searchInput", "");
+  const [search, setSearch] = useKeptState("search", "");
   const [error, setError] = useState<string | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<CompanyListItem | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
@@ -65,7 +67,7 @@ export function CompaniesTable() {
   // components/data-table/sorting.ts): this table is also server-paginated, so a
   // client-side-only sort would only ever reorder whatever page is already in
   // memory, not the whole dataset.
-  const [sorting, setSorting] = useState<SortingState>([]);
+  const [sorting, setSorting] = useKeptState<SortingState>("sorting", []);
 
   // A changed sort target/direction changes what "page 1" even means: same reasoning as the
   // search-resets-page-to-1 reset above. Done in the change handler, not an effect, so the new
@@ -79,18 +81,26 @@ export function CompaniesTable() {
   // kept manual/server-driven rather than tanstack's client-side row filtering,
   // since results are paginated server-side.
   useEffect(() => {
+    // Nothing new was typed. Without this, coming back to the list with its search and page
+    // restored would send it to page 1.
+    if (searchInput === search) return;
     const handle = setTimeout(() => {
       setSearch(searchInput);
       setPage(1);
     }, SEARCH_DEBOUNCE_MS);
     return () => clearTimeout(handle);
-  }, [searchInput]);
+  }, [searchInput, search, setSearch, setPage]);
 
   useEffect(() => {
     let cancelled = false;
     listCompanies({ search: search || undefined, page, ...toSortParams(sorting) })
       .then((response) => {
         if (cancelled) return;
+        const previous = lastExistingPage(page, response);
+        if (previous !== null) {
+          setPage(previous);
+          return;
+        }
         setError(null);
         setItems(response.items);
         setTotal(response.total);
@@ -103,7 +113,7 @@ export function CompaniesTable() {
     return () => {
       cancelled = true;
     };
-  }, [search, page, sorting, refreshToken, t]);
+  }, [search, page, sorting, refreshToken, t, setPage]);
 
   async function handleDuplicate(company: CompanyListItem) {
     try {

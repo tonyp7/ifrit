@@ -12,6 +12,9 @@ import { useNavigate } from "react-router";
 import { toast } from "sonner";
 
 import { ApiError } from "@/api/client";
+import { useKeptState } from "@/hooks/useKeptState";
+import { useStableCallback } from "@/hooks/useStableCallback";
+import { lastExistingPage } from "@/lib/pagination";
 import {
   deleteInvoice,
   duplicateInvoice,
@@ -346,17 +349,21 @@ export function InvoicesTable() {
   const [items, setItems] = useState<InvoiceListItem[]>([]);
   const [total, setTotal] = useState(0);
   const [pageSize, setPageSize] = useState(50);
-  const [page, setPage] = useState(1);
-  const [sorting, setSorting] = useState<SortingState>([]);
-  const [searchInput, setSearchInput] = useState("");
-  const [search, setSearch] = useState("");
-  const [projectFilter, setProjectFilter] = useState<string[]>([]);
-  // Not remembered: the choice lasts until the page is left, like the Projects list.
-  const [columnVisibility, setColumnVisibility] = useState<ColumnVisibilityState>(
+  const [page, setPage] = useKeptState("page", 1);
+  const [sorting, setSorting] = useKeptState<SortingState>("sorting", []);
+  const [searchInput, setSearchInput] = useKeptState("searchInput", "");
+  const [search, setSearch] = useKeptState("search", "");
+  const [projectFilter, setProjectFilter] = useKeptState<string[]>("projectFilter", []);
+  // Lasts until the Invoices section is left, like the Projects list.
+  const [columnVisibility, setColumnVisibility] = useKeptState<ColumnVisibilityState>(
+    "columnVisibility",
     DEFAULT_COLUMN_VISIBILITY,
   );
   // Void invoices are kept as evidence but hidden unless asked for.
-  const [statusFilter, setStatusFilter] = useState<InvoiceStatus[]>(DEFAULT_STATUS_FILTER);
+  const [statusFilter, setStatusFilter] = useKeptState<InvoiceStatus[]>(
+    "statusFilter",
+    DEFAULT_STATUS_FILTER,
+  );
   const [projectOptions, setProjectOptions] = useState<ReportFilterOption[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<InvoiceListItem | null>(null);
@@ -382,20 +389,33 @@ export function InvoicesTable() {
     setPage(1);
   }
 
+  // A filtered project whose last invoice was deleted is no longer offered, so it could not
+  // be unticked, and the list would stay empty.
+  const dropMissingProjects = useStableCallback((offered: Set<string>) => {
+    if (projectFilter.every((id) => offered.has(id))) return;
+    setProjectFilter(projectFilter.filter((id) => offered.has(id)));
+    setPage(1);
+  });
+
   // A search changes what page 1 is, so the page resets with it.
   useEffect(() => {
+    // Nothing new was typed. Without this, coming back to the list with its search and page
+    // restored would send it to page 1.
+    if (searchInput === search) return;
     const handle = setTimeout(() => {
       setSearch(searchInput);
       setPage(1);
     }, SEARCH_DEBOUNCE_MS);
     return () => clearTimeout(handle);
-  }, [searchInput]);
+  }, [searchInput, search, setSearch, setPage]);
 
   useEffect(() => {
     let cancelled = false;
     listInvoiceProjects({ invoiced: true })
       .then((projects) => {
-        if (!cancelled) setProjectOptions(projects.map((p) => ({ id: p.id, label: p.name })));
+        if (cancelled) return;
+        setProjectOptions(projects.map((p) => ({ id: p.id, label: p.name })));
+        dropMissingProjects(new Set(projects.map((p) => p.id)));
       })
       .catch(() => {
         // The list still works without its filter.
@@ -403,7 +423,7 @@ export function InvoicesTable() {
     return () => {
       cancelled = true;
     };
-  }, [refreshToken]);
+  }, [refreshToken, dropMissingProjects]);
 
   useEffect(() => {
     let cancelled = false;
@@ -417,6 +437,11 @@ export function InvoicesTable() {
     })
       .then((response) => {
         if (cancelled) return;
+        const previous = lastExistingPage(page, response);
+        if (previous !== null) {
+          setPage(previous);
+          return;
+        }
         setError(null);
         setItems(response.items);
         setTotal(response.total);
@@ -429,7 +454,7 @@ export function InvoicesTable() {
     return () => {
       cancelled = true;
     };
-  }, [page, sorting, projectFilter, statusFilter, search, refreshToken, t]);
+  }, [page, sorting, projectFilter, statusFilter, search, refreshToken, t, setPage]);
 
   async function handleDuplicate(invoice: InvoiceListItem) {
     try {

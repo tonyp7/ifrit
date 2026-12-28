@@ -7,6 +7,9 @@ Everything is under the **Configuration** icon in the navigation bar, which has 
 Removing a user or a company *deactivates* it: it disappears from lists and can no longer be used,
 but everything recorded against it is kept. Deactivation cannot be undone from the application.
 
+When you come back from a user or a company, its list is as you left it: the same page, search and
+sort. Choosing another tab or screen, or reloading the page, starts the list afresh.
+
 ## General
 
 ### Organization logo

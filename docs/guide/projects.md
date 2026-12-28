@@ -20,9 +20,12 @@ Name, Status, Client, Project Type and Creation Date. Use **New** to create a pr
 project (or Tab to its name and press Enter; Ctrl-click opens it in a new tab), and use the row's
 **Actions** menu to edit, duplicate or delete it.
 
-The **Only see my projects** switch next to the search box is **on** every time you open the
-screen: the list then shows only the projects you are listed on as a project manager, whatever
-their status. Turn it off to see every project. A project you create does not appear in your
+When you come back from a project, the list is as you left it: the same page, search, sort,
+switch and columns. Going to another screen, or reloading the page, starts the list afresh.
+
+The **Only see my projects** switch next to the search box is **on** when you come to
+**Projects**: the list then shows only the projects you are listed on as a project manager,
+whatever their status. Turn it off to see every project. A project you create does not appear in your
 projects until you add yourself as one of its project managers.
 
 ## Project fields
