@@ -68,14 +68,14 @@ export default function App() {
           {/* Each list shares a scope with its create and edit screens, which keeps the list's
               page, search and filters until the user leaves them. */}
           <Route element={<RequireRoles roles={["manager"]} />}>
-            <Route path="/projects" element={<ListStateScope key="projects" />}>
+            <Route path="/projects" element={<ListStateScope section="projects" />}>
               <Route index element={<ProjectsPage />} />
               <Route path="new" element={<ProjectFormPage />} />
               <Route path=":projectId" element={<ProjectFormPage />} />
             </Route>
           </Route>
           <Route element={<RequireRoles roles={["billing"]} />}>
-            <Route path="/invoices" element={<ListStateScope key="invoices" />}>
+            <Route path="/invoices" element={<ListStateScope section="invoices" />}>
               <Route index element={<InvoicesPage />} />
               <Route path="new" element={<InvoiceFormPage />} />
               <Route path=":invoiceId" element={<InvoiceFormPage />} />
@@ -87,12 +87,12 @@ export default function App() {
             <Route path="/configuration" element={<ConfigurationLayout />}>
               <Route index element={<Navigate to="general" replace />} />
               <Route path="general" element={<ConfigurationGeneralPage />} />
-              <Route path="companies" element={<ListStateScope key="companies" />}>
+              <Route path="companies" element={<ListStateScope section="companies" />}>
                 <Route index element={<CompaniesListPage />} />
                 <Route path="new" element={<CompanyFormPage />} />
                 <Route path=":companyId" element={<CompanyFormPage />} />
               </Route>
-              <Route path="users" element={<ListStateScope key="users" />}>
+              <Route path="users" element={<ListStateScope section="users" />}>
                 <Route index element={<UsersPage />} />
                 <Route path="new" element={<UserFormPage />} />
                 <Route path=":userId" element={<UserFormPage />} />

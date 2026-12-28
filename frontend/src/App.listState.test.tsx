@@ -329,6 +329,7 @@ describe("a filtered project with no invoice left", () => {
     await click(user, "link", "Close form");
     await screen.findByRole("link", { name: "INV-1" });
     await act(() => new Promise((done) => setTimeout(done, 50)));
+    return user;
   }
 
   it("is removed from the filter", async () => {
@@ -338,9 +339,15 @@ describe("a filtered project with no invoice left", () => {
     expect(api.listInvoices.mock.lastCall?.[0]?.projectId).toBeUndefined();
   });
 
-  it("is kept when the project list cannot be loaded", async () => {
-    await filterThenReturn(() => Promise.reject(new Error("offline")));
-
+  it("is kept, and can be unticked, when the project list cannot be loaded", async () => {
+    const user = await filterThenReturn(() => Promise.reject(new Error("offline")));
     expect(api.listInvoices.mock.lastCall?.[0]).toMatchObject({ projectId: "p1" });
+
+    await user.click(filterButton("Project"));
+    await user.click(screen.getByRole("option", { name: "Site" }));
+
+    await waitFor(() =>
+      expect(api.listInvoices.mock.lastCall?.[0]?.projectId).toBeUndefined(),
+    );
   });
 });

@@ -8,10 +8,14 @@ import { ListStateContext, type ListStateStore } from "@/providers/listStateCont
  * form is open, so its page, search and filters are held here, and dropped with this route
  * when the user leaves the section.
  *
- * Give each section's scope its own `key`: the sections sit at the same place in the element
- * tree, so React would otherwise carry one scope, and its values, over to the next.
+ * `section` names the list. The sections sit at the same place in the element tree, so without
+ * a key of its own React would carry one section's values over to the next.
  */
-export function ListStateScope() {
+export function ListStateScope({ section }: { section: string }) {
+  return <SectionStore key={section} />;
+}
+
+function SectionStore() {
   const [store] = useState<ListStateStore>(() => new Map());
 
   return (

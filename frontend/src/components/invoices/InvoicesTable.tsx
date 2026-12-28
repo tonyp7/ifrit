@@ -361,7 +361,12 @@ export function InvoicesTable() {
     "statusFilter",
     DEFAULT_STATUS_FILTER,
   );
-  const [projectOptions, setProjectOptions] = useState<ReportFilterOption[]>([]);
+  // Kept with the filter: should reloading them fail, a ticked project must still be offered,
+  // or it could not be unticked.
+  const [projectOptions, setProjectOptions] = useKeptState<ReportFilterOption[]>(
+    "projectOptions",
+    [],
+  );
   const [error, setError] = useState<string | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<InvoiceListItem | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
@@ -408,7 +413,7 @@ export function InvoicesTable() {
     return () => {
       cancelled = true;
     };
-  }, [refreshToken, dropMissingProjects]);
+  }, [refreshToken, dropMissingProjects, setProjectOptions]);
 
   useEffect(() => {
     let cancelled = false;

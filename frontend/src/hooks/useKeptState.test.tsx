@@ -26,7 +26,7 @@ function renderApp() {
       ))}
       <Routes>
         {["a", "b"].map((section) => (
-          <Route key={section} path={section} element={<ListStateScope key={section} />}>
+          <Route key={section} path={section} element={<ListStateScope section={section} />}>
             <Route index element={<Counter />} />
             <Route path="form" element={<p>form</p>} />
           </Route>
@@ -58,7 +58,7 @@ describe("useKeptState", () => {
     expect(screen.getByRole("button").textContent).toBe("count 0");
   });
 
-  it("does not share values between scopes with different keys", async () => {
+  it("does not share values between sections", async () => {
     const user = renderApp();
     await user.click(screen.getByRole("button", { name: "count 0" }));
     await go(user, "/b");
