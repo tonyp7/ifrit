@@ -3,7 +3,7 @@ import { Navigate, Route, Routes } from "react-router";
 
 import { AppLayout } from "@/components/AppLayout";
 import { ConfigurationLayout } from "@/components/ConfigurationLayout";
-import { ListStateScope } from "@/components/ListStateScope";
+import { ListSection } from "@/components/ListSection";
 import { ProtectedRoute } from "@/components/ProtectedRoute";
 import { RequireRoles } from "@/components/RequireRoles";
 import { LoginPage } from "@/pages/LoginPage";
@@ -65,18 +65,22 @@ export default function App() {
           <Route element={<RequireRoles roles={["manager"]} />}>
             <Route path="/reporting" element={<ReportingPage />} />
           </Route>
-          {/* Each list shares a scope with its create and edit screens, which keeps the list's
-              page, search and filters until the user leaves them. */}
+          {/* Each list shares a section with its create and edit screens, keeping the list
+              mounted in React's Activity boundary until the user leaves the section. */}
           <Route element={<RequireRoles roles={["manager"]} />}>
-            <Route path="/projects" element={<ListStateScope section="projects" />}>
-              <Route index element={<ProjectsPage />} />
+            <Route
+              path="/projects"
+              element={<ListSection section="projects" list={<ProjectsPage />} />}
+            >
               <Route path="new" element={<ProjectFormPage />} />
               <Route path=":projectId" element={<ProjectFormPage />} />
             </Route>
           </Route>
           <Route element={<RequireRoles roles={["billing"]} />}>
-            <Route path="/invoices" element={<ListStateScope section="invoices" />}>
-              <Route index element={<InvoicesPage />} />
+            <Route
+              path="/invoices"
+              element={<ListSection section="invoices" list={<InvoicesPage />} />}
+            >
               <Route path="new" element={<InvoiceFormPage />} />
               <Route path=":invoiceId" element={<InvoiceFormPage />} />
             </Route>
@@ -87,13 +91,17 @@ export default function App() {
             <Route path="/configuration" element={<ConfigurationLayout />}>
               <Route index element={<Navigate to="general" replace />} />
               <Route path="general" element={<ConfigurationGeneralPage />} />
-              <Route path="companies" element={<ListStateScope section="companies" />}>
-                <Route index element={<CompaniesListPage />} />
+              <Route
+                path="companies"
+                element={<ListSection section="companies" list={<CompaniesListPage />} />}
+              >
                 <Route path="new" element={<CompanyFormPage />} />
                 <Route path=":companyId" element={<CompanyFormPage />} />
               </Route>
-              <Route path="users" element={<ListStateScope section="users" />}>
-                <Route index element={<UsersPage />} />
+              <Route
+                path="users"
+                element={<ListSection section="users" list={<UsersPage />} />}
+              >
                 <Route path="new" element={<UserFormPage />} />
                 <Route path=":userId" element={<UserFormPage />} />
               </Route>

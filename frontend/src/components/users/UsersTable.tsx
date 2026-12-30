@@ -40,8 +40,7 @@ import { features } from "@/components/data-table/features";
 import { RowLink } from "@/components/data-table/RowControl";
 import { toSortParams } from "@/components/data-table/sorting";
 import { useAuth } from "@/hooks/useAuth";
-import { useKeptSearch } from "@/hooks/useKeptSearch";
-import { useKeptState } from "@/hooks/useKeptState";
+import { useDebouncedSearch } from "@/hooks/useDebouncedSearch";
 import { lastExistingPage } from "@/lib/pagination";
 import { ROLE_LABELS, type User } from "@/types/user";
 import { ResetPasswordDialog } from "@/components/users/ResetPasswordDialog";
@@ -59,8 +58,8 @@ export function UsersTable() {
   const [items, setItems] = useState<User[]>([]);
   const [total, setTotal] = useState(0);
   const [pageSize, setPageSize] = useState(50);
-  const [page, setPage] = useKeptState("page", 1);
-  const { searchInput, setSearchInput, search } = useKeptSearch(() => setPage(1));
+  const [page, setPage] = useState(1);
+  const { searchInput, setSearchInput, search } = useDebouncedSearch(() => setPage(1));
   const [error, setError] = useState<string | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<User | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
@@ -70,7 +69,7 @@ export function UsersTable() {
   // components/data-table/sorting.ts): this table is also server-paginated, so a
   // client-side-only sort would only ever reorder whatever page is already in
   // memory, not the whole dataset.
-  const [sorting, setSorting] = useKeptState<SortingState>("sorting", []);
+  const [sorting, setSorting] = useState<SortingState>([]);
 
   // A changed sort target/direction changes what "page 1" even means: same reasoning as the
   // search-resets-page-to-1 reset above. Done in the change handler, not an effect, so the new
@@ -102,7 +101,7 @@ export function UsersTable() {
     return () => {
       cancelled = true;
     };
-  }, [search, page, sorting, refreshToken, t, setPage]);
+  }, [search, page, sorting, refreshToken, t]);
 
   function handleDuplicate(user: User) {
     // Client-side only, unlike Company's server-side /duplicate: name_id is

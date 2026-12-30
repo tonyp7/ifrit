@@ -41,8 +41,7 @@ import { features } from "@/components/data-table/features";
 import { RowLink } from "@/components/data-table/RowControl";
 import { toSortParams } from "@/components/data-table/sorting";
 import { ApiError } from "@/api/client";
-import { useKeptSearch } from "@/hooks/useKeptSearch";
-import { useKeptState } from "@/hooks/useKeptState";
+import { useDebouncedSearch } from "@/hooks/useDebouncedSearch";
 import { lastExistingPage } from "@/lib/pagination";
 import { deactivateProject, duplicateProject, listProjects } from "@/api/projects";
 import { PROJECT_TYPE_LABELS, STATUS_LABELS, type ProjectListItem } from "@/types/project";
@@ -208,24 +207,23 @@ export function ProjectsTable() {
   const [items, setItems] = useState<ProjectListItem[]>([]);
   const [total, setTotal] = useState(0);
   const [pageSize, setPageSize] = useState(50);
-  const [page, setPage] = useKeptState("page", 1);
-  const { searchInput, setSearchInput, search } = useKeptSearch(() => setPage(1));
+  const [page, setPage] = useState(1);
+  const { searchInput, setSearchInput, search } = useDebouncedSearch(() => setPage(1));
   // "Only see my projects": on at every visit to the section.
-  const [mineOnly, setMineOnly] = useKeptState("mineOnly", true);
+  const [mineOnly, setMineOnly] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<ProjectListItem | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
   const [refreshToken, setRefreshToken] = useState(0);
   // vendor_company_name is opt-in via the "Columns" button: hidden by default.
-  const [columnVisibility, setColumnVisibility] = useKeptState<ColumnVisibilityState>(
-    "columnVisibility",
-    { vendor_company_name: false },
-  );
+  const [columnVisibility, setColumnVisibility] = useState<ColumnVisibilityState>({
+    vendor_company_name: false,
+  });
   // Sorting is server-side (see the `manualSorting: true` below and
   // components/data-table/sorting.ts): this table is also server-paginated, so a
   // client-side-only sort would only ever reorder whatever page is already in
   // memory, not the whole dataset.
-  const [sorting, setSorting] = useKeptState<SortingState>("sorting", []);
+  const [sorting, setSorting] = useState<SortingState>([]);
 
   // A changed sort target/direction changes what "page 1" even means: same reasoning as the
   // search-resets-page-to-1 reset above. Done in the change handler, not an effect, so the new
@@ -263,7 +261,7 @@ export function ProjectsTable() {
     return () => {
       cancelled = true;
     };
-  }, [search, page, sorting, mineOnly, refreshToken, t, setPage]);
+  }, [search, page, sorting, mineOnly, refreshToken, t]);
 
   async function handleDuplicate(project: ProjectListItem) {
     try {
