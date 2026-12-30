@@ -71,7 +71,9 @@ test(
     await expect(lineRow.getByRole("textbox", { name: "Quantity" })).toHaveValue("10");
     await expect(lineRow.getByRole("textbox", { name: "Unit price" })).toHaveValue("80");
     await expect(lineRow.getByRole("cell", { name: "800.00", exact: true })).toBeVisible();
-    await expect(page.getByText("800.00 EUR", { exact: true })).toBeVisible();
+    await expect(
+      page.getByText("800.00 EUR", { exact: true }).filter({ visible: true }),
+    ).toBeVisible();
     await expect(page.getByRole("status").filter({ hasText: "labelled as" })).toHaveText(
       `The invoice Billed For will be labelled as: ${currentMonth}`,
     );
@@ -115,7 +117,9 @@ test(
     const number = (await issuedToast.innerText()).replace(/^Invoice (.+) issued$/, "$1");
     await expect(page.getByRole("alertdialog")).toHaveCount(0);
     await expect(heading).toContainText(number);
-    await expect(page.getByText("Issued", { exact: true })).toBeVisible();
+    await expect(
+      page.getByText("Issued", { exact: true }).filter({ visible: true }),
+    ).toBeVisible();
     await expect(projectSelect).toBeDisabled();
     await expect(description).toBeDisabled();
     for (const name of ["Download PDF", "Duplicate", "Void", "Close"]) {
@@ -134,7 +138,9 @@ test(
     await voidDialog.getByRole("textbox", { name: "Reason (optional)" }).fill(reason);
     await voidDialog.getByRole("button", { name: "Void invoice" }).click();
     await expect(page.getByText(`Invoice ${number} voided`)).toBeVisible();
-    await expect(page.getByText("Void", { exact: true })).toBeVisible();
+    await expect(
+      page.getByText("Void", { exact: true }).filter({ visible: true }),
+    ).toBeVisible();
     const voidedNotice = page.getByRole("alert").filter({ hasText: "Voided by " });
     await expect(voidedNotice).toContainText(`Voided by ${billing.fullName}`);
     await expect(voidedNotice).toContainText(`Reason: ${reason}`);
