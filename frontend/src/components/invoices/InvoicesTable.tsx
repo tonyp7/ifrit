@@ -12,8 +12,7 @@ import { useNavigate } from "react-router";
 import { toast } from "sonner";
 
 import { ApiError } from "@/api/client";
-import { useKeptSearch } from "@/hooks/useKeptSearch";
-import { useKeptState } from "@/hooks/useKeptState";
+import { useDebouncedSearch } from "@/hooks/useDebouncedSearch";
 import { useStableCallback } from "@/hooks/useStableCallback";
 import { lastExistingPage } from "@/lib/pagination";
 import {
@@ -347,26 +346,19 @@ export function InvoicesTable() {
   const [items, setItems] = useState<InvoiceListItem[]>([]);
   const [total, setTotal] = useState(0);
   const [pageSize, setPageSize] = useState(50);
-  const [page, setPage] = useKeptState("page", 1);
-  const [sorting, setSorting] = useKeptState<SortingState>("sorting", []);
-  const { searchInput, setSearchInput, search } = useKeptSearch(() => setPage(1));
-  const [projectFilter, setProjectFilter] = useKeptState<string[]>("projectFilter", []);
+  const [page, setPage] = useState(1);
+  const [sorting, setSorting] = useState<SortingState>([]);
+  const { searchInput, setSearchInput, search } = useDebouncedSearch(() => setPage(1));
+  const [projectFilter, setProjectFilter] = useState<string[]>([]);
   // Lasts until the Invoices section is left, like the Projects list.
-  const [columnVisibility, setColumnVisibility] = useKeptState<ColumnVisibilityState>(
-    "columnVisibility",
+  const [columnVisibility, setColumnVisibility] = useState<ColumnVisibilityState>(
     DEFAULT_COLUMN_VISIBILITY,
   );
   // Void invoices are kept as evidence but hidden unless asked for.
-  const [statusFilter, setStatusFilter] = useKeptState<InvoiceStatus[]>(
-    "statusFilter",
-    DEFAULT_STATUS_FILTER,
-  );
+  const [statusFilter, setStatusFilter] = useState<InvoiceStatus[]>(DEFAULT_STATUS_FILTER);
   // Kept with the filter: should reloading them fail, a ticked project must still be offered,
   // or it could not be unticked.
-  const [projectOptions, setProjectOptions] = useKeptState<ReportFilterOption[]>(
-    "projectOptions",
-    [],
-  );
+  const [projectOptions, setProjectOptions] = useState<ReportFilterOption[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<InvoiceListItem | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
@@ -413,7 +405,7 @@ export function InvoicesTable() {
     return () => {
       cancelled = true;
     };
-  }, [refreshToken, dropMissingProjects, setProjectOptions]);
+  }, [refreshToken, dropMissingProjects]);
 
   useEffect(() => {
     let cancelled = false;
@@ -444,7 +436,7 @@ export function InvoicesTable() {
     return () => {
       cancelled = true;
     };
-  }, [page, sorting, projectFilter, statusFilter, search, refreshToken, t, setPage]);
+  }, [page, sorting, projectFilter, statusFilter, search, refreshToken, t]);
 
   async function handleDuplicate(invoice: InvoiceListItem) {
     try {
