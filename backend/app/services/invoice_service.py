@@ -349,6 +349,7 @@ def _context_company(company: Company | None) -> ContextCompany | None:
         id=company.id,
         display_name=_display_name(company),
         is_active=company.is_active,
+        default_payment_terms=company.default_payment_terms,
         addresses=[
             ContextAddress(
                 id=address.id,

@@ -61,7 +61,9 @@ Choose **+ New**. The form has five steps.
    you copy another one in. Every field stays editable, and changing the companies later never
    changes the invoice.
 4. **Payment.** Two groups, one above the other:
-   - **Payment terms**: pick a preset, a fixed date, or neither (see below).
+   - **Payment terms**: pick a preset, a fixed date, or neither (see below). When you choose a
+     project, this is pre-filled from the client company's default payment terms (if set) and stays
+     editable on the draft.
    - **Payee account**: the bank account the client should pay into. One of the vendor's accounts
      is copied in, the first that applies: its primary account in the invoice currency; any
      account in the invoice currency; a primary account in another currency; any account. Between

@@ -2,7 +2,9 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { MemoryRouter, Route, Routes } from "react-router";
 import { describe, expect, it, vi } from "vitest";
 
+import { prefillFromProject } from "@/components/invoices/invoiceForm";
 import { InvoiceFormPage } from "@/pages/InvoiceFormPage";
+import type { BillingContext, PaymentTerms } from "@/types/invoice";
 
 // Requests never settle: the markup is what the page shows before anything has loaded.
 vi.mock("@/api/invoices", () => ({
@@ -46,5 +48,52 @@ describe("InvoiceFormPage", () => {
     const html = render("/invoices/abc");
     expect(html).toContain("Edit invoice");
     expect(html).toContain("Delete draft");
+  });
+});
+
+function billingContext(
+  clientTerms: PaymentTerms | null,
+  vendorTerms: PaymentTerms | null = null,
+): BillingContext {
+  return {
+    id: "p1",
+    name: "Project",
+    project_type: "time_and_material",
+    status: "active",
+    is_active: true,
+    currency_code: "EUR",
+    currency_minor_unit: 2,
+    vendor: {
+      id: "v1",
+      display_name: "Vendor",
+      is_active: true,
+      default_payment_terms: vendorTerms,
+      addresses: [],
+    },
+    client: {
+      id: "c1",
+      display_name: "Client",
+      is_active: true,
+      default_payment_terms: clientTerms,
+      addresses: [],
+    },
+    payee_accounts: [],
+    service_lines: [],
+    milestones: [],
+    references: [],
+  };
+}
+
+describe("prefillFromProject payment terms", () => {
+  it("prefills payment terms from the client and clears due_date", () => {
+    const filled = prefillFromProject(billingContext("net_30", "net_60"));
+    expect(filled.payment_terms).toBe("net_30");
+    expect(filled.due_date).toBeNull();
+  });
+
+  it("clears payment terms and due_date when the client has no default, ignoring vendor default", () => {
+    const filled = prefillFromProject(billingContext(null, "net_60"));
+    expect(filled.payment_terms).toBeNull();
+    expect(filled.due_date).toBeNull();
   });
 });

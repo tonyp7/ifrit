@@ -134,6 +134,7 @@ async def duplicate_company(db: AsyncSession, source: Company) -> Company:
         trading_name=source.trading_name,
         legal_form=source.legal_form,
         country_of_registration=source.country_of_registration,
+        default_payment_terms=source.default_payment_terms,
         is_active=True,
     )
     for identifier in source.identifiers:
@@ -428,6 +429,7 @@ def to_company_detail(company: Company) -> CompanyDetail:
         trading_name=company.trading_name,
         legal_form=company.legal_form,
         country_of_registration=company.country_of_registration,
+        default_payment_terms=company.default_payment_terms,
         is_active=company.is_active,
         created_at=company.created_at,
         updated_at=company.updated_at,

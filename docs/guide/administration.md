@@ -147,6 +147,7 @@ can create or change companies.
 | **Trading name** | Optional. |
 | **Legal form** | Optional. |
 | **Country** | The country of registration, picked from the country list (see below). |
+| **Default payment terms** | Optional payment terms preset pre-filled on new invoices when this company is the project's client. |
 | **Vendor** | Off by default. Only a company flagged as a vendor can be a project's vendor. Any active company can be a client. |
 
 A company can also hold several **identifiers** (such as a tax or registration number),

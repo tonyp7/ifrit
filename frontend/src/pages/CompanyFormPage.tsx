@@ -12,6 +12,7 @@ import { AddressesTable } from "@/components/companies/AddressesTable";
 import { PartyIdentifiersTable } from "@/components/companies/PartyIdentifiersTable";
 import { PayeeAccountsTable } from "@/components/companies/PayeeAccountsTable";
 import { CountryPicker } from "@/components/CountryPicker";
+import { PaymentTermsSelect } from "@/components/PaymentTermsSelect";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -19,7 +20,7 @@ import { Field, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field
 import { Input } from "@/components/ui/input";
 import { Separator } from "@/components/ui/separator";
 import { Spinner } from "@/components/ui/spinner";
-import type { CompanyDetail } from "@/types/company";
+import { PAYMENT_TERMS, type CompanyDetail, type PaymentTerms } from "@/types/company";
 
 const BLANK_VALUES = {
   is_vendor: false,
@@ -27,6 +28,7 @@ const BLANK_VALUES = {
   trading_name: "",
   legal_form: "",
   country_of_registration: "",
+  default_payment_terms: null as PaymentTerms | null,
 };
 
 export function CompanyFormPage() {
@@ -57,6 +59,9 @@ export function CompanyFormPage() {
           .string()
           .length(2, t("Must be a 2-letter ISO 3166-1 country code"))
           .transform((v) => v.toUpperCase()),
+        default_payment_terms: z
+          .enum(PAYMENT_TERMS as [PaymentTerms, ...PaymentTerms[]])
+          .nullable(),
       }),
     [t],
   );
@@ -72,6 +77,7 @@ export function CompanyFormPage() {
   } = useForm<FormValues>({ resolver: zodResolver(schema), defaultValues: BLANK_VALUES });
   const watchedIsVendor = useWatch({ control, name: "is_vendor" });
   const watchedCountry = useWatch({ control, name: "country_of_registration" });
+  const watchedDefaultPaymentTerms = useWatch({ control, name: "default_payment_terms" });
 
   // Pointed at a new company after showing an existing one: forget what was loaded. Done while
   // rendering, by comparing with the previous route id, rather than in an effect, so the stale
@@ -99,6 +105,7 @@ export function CompanyFormPage() {
           trading_name: detail.trading_name ?? "",
           legal_form: detail.legal_form ?? "",
           country_of_registration: detail.country_of_registration,
+          default_payment_terms: detail.default_payment_terms,
         });
       })
       .catch((err: unknown) => {
@@ -245,6 +252,19 @@ export function CompanyFormPage() {
                   />
                 </Field>
               </div>
+
+              <Field>
+                <FieldLabel htmlFor="default_payment_terms">
+                  {t("Default payment terms")}
+                </FieldLabel>
+                <PaymentTermsSelect
+                  id="default_payment_terms"
+                  value={watchedDefaultPaymentTerms}
+                  onChange={(value) =>
+                    setValue("default_payment_terms", value, { shouldDirty: true })
+                  }
+                />
+              </Field>
 
               <Separator />
 

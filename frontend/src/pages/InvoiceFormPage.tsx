@@ -40,6 +40,7 @@ import {
   BLANK_INVOICE_FORM,
   fromInvoiceDetail,
   invoiceSchema,
+  prefillFromProject,
   toInvoiceInput,
   type InvoiceFormValues,
 } from "@/components/invoices/invoiceForm";
@@ -69,15 +70,12 @@ import {
 } from "@/components/ui/select";
 import { Separator } from "@/components/ui/separator";
 import { Spinner } from "@/components/ui/spinner";
-import { partyFromCompany } from "@/lib/invoiceParties";
-import { payeeFormFromAccount, preselectPayee } from "@/lib/invoicePayee";
 import {
   billedForLabel,
   formatPeriod,
   generationPeriodFor,
   isValidPeriod,
 } from "@/lib/invoicePeriods";
-import { prefillReferences } from "@/lib/invoiceReferences";
 import { subtotal } from "@/lib/invoiceMath";
 import { downloadBlob } from "@/lib/download";
 import { hasLeftDraft } from "@/lib/invoiceDraft";
@@ -102,26 +100,6 @@ import { PROJECT_TYPE_LABELS } from "@/types/project";
 // default, so an invoice built by hand does not claim to bill for last month.
 function newInvoiceValues(): InvoiceFormValues {
   return BLANK_INVOICE_FORM;
-}
-
-/** The fields a project fills in when it is chosen: parties, payee, references and the
- * service lines to bill, all from the billing context. */
-function prefillFromProject(context: BillingContext): Partial<InvoiceFormValues> {
-  const account = preselectPayee(context.payee_accounts, context.currency_code);
-  return {
-    project_id: context.id,
-    bill_from: partyFromCompany(context.vendor, "bill_from"),
-    bill_to: partyFromCompany(context.client, "bill_to"),
-    payee: account ? payeeFormFromAccount(account) : null,
-    references: prefillReferences(context.references),
-    service_line_ids: context.service_lines.map((line) => line.id),
-    lines: [],
-    // A Fixed Price invoice bills milestones, not a stretch of time, and the server stores no
-    // period for it: drop one the form still holds from a Time & Material project.
-    ...(context.project_type === "fixed_price"
-      ? { period_start: null, period_end: null }
-      : {}),
-  };
 }
 
 function SectionHeading({ step, title }: { step: number; title: string }) {

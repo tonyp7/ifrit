@@ -4,24 +4,13 @@ import type {
   BankAddress,
   IdentifierType,
   PaymentMeansCode,
+  PaymentTerms,
 } from "@/types/company";
 import type { ProjectStatus, ProjectType, ReferenceKind, Uom } from "@/types/project";
 
-export type InvoiceStatus = "draft" | "issued" | "void";
+export { PAYMENT_TERMS, PAYMENT_TERMS_LABELS, type PaymentTerms } from "@/types/company";
 
-export type PaymentTerms =
-  | "due_on_receipt"
-  | "net_7"
-  | "net_15"
-  | "net_30"
-  | "net_45"
-  | "net_60"
-  | "net_90"
-  | "eom"
-  | "eom_15"
-  | "eom_30"
-  | "eom_60"
-  | "eom_90";
+export type InvoiceStatus = "draft" | "issued" | "void";
 
 // Single source of truth for value -> display label: raw values are never shown; render
 // them through t() with these English source strings.
@@ -30,25 +19,6 @@ export const INVOICE_STATUS_LABELS: Record<InvoiceStatus, string> = {
   issued: "Issued",
   void: "Void",
 };
-
-export const PAYMENT_TERMS_LABELS: Record<PaymentTerms, string> = {
-  due_on_receipt: "Due on Receipt",
-  net_7: "Net 7",
-  net_15: "Net 15",
-  net_30: "Net 30",
-  net_45: "Net 45",
-  net_60: "Net 60",
-  net_90: "Net 90",
-  eom: "End of Month",
-  eom_15: "End of Month + 15",
-  eom_30: "End of Month + 30",
-  eom_60: "End of Month + 60",
-  eom_90: "End of Month + 90",
-};
-
-export const PAYMENT_TERMS: PaymentTerms[] = Object.keys(
-  PAYMENT_TERMS_LABELS,
-) as PaymentTerms[];
 
 export interface Party {
   name: string;
@@ -244,6 +214,7 @@ export interface ContextCompany {
   id: string;
   display_name: string;
   is_active: boolean;
+  default_payment_terms: PaymentTerms | null;
   addresses: ContextAddress[];
 }
 

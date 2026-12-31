@@ -143,3 +143,40 @@ test(
     await expectDetailRows();
   },
 );
+
+test("set, duplicate and clear default payment terms on a company", async ({ page }) => {
+  const suffix = randomUUID().slice(0, 8);
+  const legalName = `E2E Terms ${suffix}`;
+
+  await page.goto("/configuration/companies/new");
+  await page.getByRole("textbox", { name: "Legal name" }).fill(legalName);
+  await page.getByRole("combobox", { name: "Country of registration" }).click();
+  await page.getByPlaceholder("Search countries…").fill("belg");
+  await page.getByRole("option", { name: "Belgium BE" }).click();
+
+  const terms = page.getByRole("combobox", { name: "Default payment terms" });
+  await expect(terms).toHaveText("No preset");
+  await terms.click();
+  await page.getByRole("option", { name: "Net 30", exact: true }).click();
+  await page.getByRole("button", { name: "Save" }).click();
+  await expect(page.getByText("Company saved.")).toBeVisible();
+  await expect(page).toHaveURL(/\/configuration\/companies\/[0-9a-f-]{36}$/);
+
+  // Reopen via list, duplicate, and verify the copy keeps Net 30.
+  await page.getByRole("button", { name: "Close" }).click();
+  await page.getByRole("textbox", { name: "Search by legal or trading name…" }).fill(suffix);
+  const row = page.getByRole("row").filter({ hasText: legalName });
+  await expect(row).toHaveCount(1);
+  await row.getByRole("button", { name: "Actions" }).click();
+  await page.getByRole("menuitem", { name: "Duplicate" }).click();
+  await expect(page.getByText(`${legalName} duplicated.`)).toBeVisible();
+  await expect(terms).toHaveText("Net 30");
+
+  // Clear default payment terms back to No preset and verify it persists after reload.
+  await terms.click();
+  await page.getByRole("option", { name: "No preset", exact: true }).click();
+  await page.getByRole("button", { name: "Save" }).click();
+  await expect(page.getByText("Company saved.")).toBeVisible();
+  await page.reload();
+  await expect(terms).toHaveText("No preset");
+});

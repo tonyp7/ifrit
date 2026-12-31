@@ -31,7 +31,13 @@ export async function createCompany(
     vendor = false,
     name = `E2E ${vendor ? "Vendor" : "Client"} ${uniqueSuffix()}`,
     tradingName,
-  }: { vendor?: boolean; name?: string; tradingName?: string } = {},
+    defaultPaymentTerms,
+  }: {
+    vendor?: boolean;
+    name?: string;
+    tradingName?: string;
+    defaultPaymentTerms?: string | null;
+  } = {},
 ): Promise<Named> {
   const company = await created<{ id: string }>(
     await api.post("/api/companies", {
@@ -40,6 +46,9 @@ export async function createCompany(
         trading_name: tradingName,
         country_of_registration: "BE",
         is_vendor: vendor,
+        ...(defaultPaymentTerms !== undefined
+          ? { default_payment_terms: defaultPaymentTerms }
+          : {}),
       },
     }),
   );

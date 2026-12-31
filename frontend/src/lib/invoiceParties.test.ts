@@ -60,6 +60,7 @@ describe("partyFromCompany", () => {
       id: "c",
       display_name: "ACME",
       is_active: true,
+      default_payment_terms: null,
       addresses: [address("1", "bill_to")],
     };
     const party = partyFromCompany(company, "bill_to");
@@ -74,6 +75,7 @@ describe("partyFromCompany", () => {
       id: "c",
       display_name: "X",
       is_active: true,
+      default_payment_terms: null,
       addresses: [],
     };
     expect(partyFromCompany(bare, "bill_from").address.line1).toBe("");

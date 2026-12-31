@@ -19,7 +19,7 @@ from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.core.db import Base
-from app.models.company import AccountScheme, PaymentMeansCode
+from app.models.company import AccountScheme, PaymentMeansCode, PaymentTerms
 from app.models.project import ReferenceKind, Uom
 
 if TYPE_CHECKING:
@@ -29,23 +29,6 @@ InvoiceStatus = Literal["draft", "issued", "void"]
 # What a tax row is calculated on: the subtotal alone, or the subtotal plus every tax row above
 # it (a compounding tax, such as a provincial tax charged on top of a federal one).
 TaxBaseMode = Literal["subtotal", "cumulative"]
-# A due date is either picked by hand or worked out from one of these at issue, from the
-# invoice date: `net_<n>` adds n calendar days, `eom` is the last day of the invoice date's
-# month and `eom_<n>` adds n days to that.
-PaymentTerms = Literal[
-    "due_on_receipt",
-    "net_7",
-    "net_15",
-    "net_30",
-    "net_45",
-    "net_60",
-    "net_90",
-    "eom",
-    "eom_15",
-    "eom_30",
-    "eom_60",
-    "eom_90",
-]
 
 # The postal fields of a party and of the payee's bank, in the same widths as `addresses`
 # and `payee_accounts.bank_*`, so a company's address always fits when copied in.

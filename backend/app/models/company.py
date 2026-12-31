@@ -27,6 +27,23 @@ AddressType = Literal["registered", "bill_to", "ship_to", "postal"]
 # instead, so they have no place on the payee's side.
 PaymentMeansCode = Literal["30", "42", "58"]
 AccountScheme = Literal["iban", "other"]
+# A due date is either picked by hand or worked out from one of these at issue, from the
+# invoice date: `net_<n>` adds n calendar days, `eom` is the last day of the invoice date's
+# month and `eom_<n>` adds n days to that.
+PaymentTerms = Literal[
+    "due_on_receipt",
+    "net_7",
+    "net_15",
+    "net_30",
+    "net_45",
+    "net_60",
+    "net_90",
+    "eom",
+    "eom_15",
+    "eom_30",
+    "eom_60",
+    "eom_90",
+]
 
 
 class Company(Base):
@@ -42,6 +59,9 @@ class Company(Base):
     trading_name: Mapped[str | None] = mapped_column(String(255), nullable=True)
     legal_form: Mapped[str | None] = mapped_column(String(50), nullable=True)
     country_of_registration: Mapped[str] = mapped_column(String(2), nullable=False)
+    default_payment_terms: Mapped[PaymentTerms | None] = mapped_column(
+        String(20), nullable=True
+    )
     is_active: Mapped[bool] = mapped_column(default=True)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=lambda: datetime.now(UTC)
@@ -60,6 +80,15 @@ class Company(Base):
     )
     payee_accounts: Mapped[list[PayeeAccount]] = relationship(
         back_populates="company", cascade="all, delete-orphan"
+    )
+
+    __table_args__ = (
+        CheckConstraint(
+            "default_payment_terms IS NULL OR default_payment_terms IN ("
+            + ", ".join(f"'{preset}'" for preset in get_args(PaymentTerms))
+            + ")",
+            name="ck_companies_default_payment_terms",
+        ),
     )
 
 

@@ -22,6 +22,7 @@ from sqlalchemy.engine import URL, make_url
 
 from alembic import command
 from app.core.config import settings
+from app.models.company import Company
 from app.models.invoice import Invoice, InvoiceLine, InvoiceReference, InvoiceTax
 from app.models.invoice_numbering import InvoiceNumberCounter, InvoiceNumberingFormat
 from tests.conftest import _test_database_url
@@ -887,3 +888,46 @@ def test_the_issued_pdf_link_survives_a_downgrade_and_a_new_upgrade(
 
     command.upgrade(scratch_database, "0007")
     assert _issued_links() == links
+
+
+def test_the_company_payment_terms_check_matches_the_model() -> None:
+    path_0008 = (
+        BACKEND_DIR / "alembic" / "versions" / "0008_company_default_payment_terms.py"
+    )
+    spec_0008 = importlib.util.spec_from_file_location("migration_0008", path_0008)
+    assert spec_0008 is not None and spec_0008.loader is not None
+    module_0008 = importlib.util.module_from_spec(spec_0008)
+    spec_0008.loader.exec_module(module_0008)
+
+    assert _model_checks(Company) == {
+        "ck_companies_default_payment_terms": module_0008._DEFAULT_PAYMENT_TERMS_CHECK
+    }
+
+
+def test_company_default_payment_terms_upgrade_check_and_downgrade(
+    scratch_database,
+) -> None:
+    command.upgrade(scratch_database, "head")
+
+    assert "default_payment_terms" in _columns("companies")
+    asyncio.run(
+        _execute(
+            "INSERT INTO companies (id, legal_name, country_of_registration, default_payment_terms) "
+            "VALUES (gen_random_uuid(), 'ACME', 'BE', 'net_30'), "
+            "(gen_random_uuid(), 'No Terms', 'BE', NULL)"
+        )
+    )
+    with pytest.raises(
+        asyncpg.CheckViolationError, match="ck_companies_default_payment_terms"
+    ):
+        asyncio.run(
+            _execute(
+                "INSERT INTO companies (id, legal_name, country_of_registration, default_payment_terms) "
+                "VALUES (gen_random_uuid(), 'Bad', 'BE', 'net_46')"
+            )
+        )
+
+    command.downgrade(scratch_database, "0007")
+    assert "default_payment_terms" not in _columns("companies")
+    command.upgrade(scratch_database, "head")
+    assert "default_payment_terms" in _columns("companies")
