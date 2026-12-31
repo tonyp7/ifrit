@@ -892,10 +892,7 @@ def test_the_issued_pdf_link_survives_a_downgrade_and_a_new_upgrade(
 
 def test_the_company_payment_terms_check_matches_the_model() -> None:
     path_0008 = (
-        BACKEND_DIR
-        / "alembic"
-        / "versions"
-        / "0008_company_default_payment_terms.py"
+        BACKEND_DIR / "alembic" / "versions" / "0008_company_default_payment_terms.py"
     )
     spec_0008 = importlib.util.spec_from_file_location("migration_0008", path_0008)
     assert spec_0008 is not None and spec_0008.loader is not None

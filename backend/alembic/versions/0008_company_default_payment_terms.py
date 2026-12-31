@@ -57,7 +57,5 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
-    op.drop_constraint(
-        "ck_companies_default_payment_terms", "companies", type_="check"
-    )
+    op.drop_constraint("ck_companies_default_payment_terms", "companies", type_="check")
     op.drop_column("companies", "default_payment_terms")
