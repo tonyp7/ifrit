@@ -4,6 +4,59 @@ All notable changes to Ifrit Timesheet Tracker are documented here. The format f
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project follows
 [semantic versioning](https://semver.org).
 
+## [4.2.0] - 31 Dec 2026
+
+### Upgrading
+
+Back up the database and the storage volume first, as with any upgrade. This release has **one
+database migration**, applied by itself when the container starts, and **no new setting**: pull the
+new image and recreate the container.
+
+- **Existing sign-in sessions keep working.** New `refresh_token` cookies are scoped to
+  `Path=/api/auth` instead of `Path=/`; existing cookies from earlier versions expire on their own
+  within 7 days.
+- **Going back to 4.1 takes one extra step.** Stop the app and undo the migration with the 4.2
+  image before switching back to 4.1.x:
+
+  ```sh
+  docker compose stop app
+  docker compose run --rm --entrypoint alembic app downgrade 0007
+  ```
+
+### Added
+
+- **Default payment terms** on companies: administrators can set an optional payment terms preset on
+  each company (below **Legal form** and **Country of registration**, copied when duplicating a
+  company). Choosing or switching a project on an invoice draft now pre-fills **Payment terms** from
+  the project's client company and clears any fixed due date, while keeping the field editable.
+- Searchable **Vendor** and **Client** pickers on the project form, searching legal and trading
+  names on the server instead of listing only the first 50 companies, and always showing the
+  currently selected company.
+- Preserved list state on **Users**, **Companies**, **Projects**, and **Invoices**: returning from a
+  create or edit form keeps your current page, search, sort, filters, switch, and optional columns,
+  stepping back to the last valid page if rows were deleted.
+
+### Changed
+
+- Accessibility improvements across every screen: descriptive "Add ..." buttons, distinct accessible
+  names for hour inputs and row actions, selected-state announcements, and page headings and
+  landmarks.
+- Faster redraws on large desktop **My Timesheet** and **Reporting** grids: only changed rows redraw
+  as you type, and leaving a cell unchanged no longer triggers a redraw.
+- Dependency updates, including Radix UI, TanStack Table, i18next, React Router, and Vite 8.4.6.
+
+### Security
+
+- Scoped the `refresh_token` session cookie to `Path=/api/auth` so browsers only send it to the
+  refresh and sign-out endpoints instead of every request.
+
+### Fixed
+
+- On **My Timesheet** on a phone, the **Month to date** total now updates immediately as hours are
+  edited, cleared, or removed, instead of showing a stale figure until the day changes.
+- Concurrent requests attempting to mark two addresses of the same type as primary on one company
+  now answer with `409` instead of `500`.
+
 ## [4.1.0] - 17 Dec 2026
 
 ### Upgrading
