@@ -421,6 +421,7 @@ class ContextCompany(BaseModel):
     id: uuid.UUID
     display_name: str
     is_active: bool
+    default_payment_terms: PaymentTerms | None
     addresses: list[ContextAddress]
 
 

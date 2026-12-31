@@ -67,6 +67,7 @@ const company = (addresses: ContextAddress[]): ContextCompany => ({
   id: "c",
   display_name: "ACME",
   is_active: true,
+  default_payment_terms: null,
   addresses,
 });
 

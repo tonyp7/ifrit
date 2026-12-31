@@ -249,6 +249,8 @@ async def test_duplicate_company_copies_fields_and_children(client, db_session) 
     company = await create_company(
         db_session, legal_name="Acme Manufacturing SA", is_vendor=True
     )
+    company.default_payment_terms = "net_45"
+    await db_session.commit()
 
     await client.post(
         f"/api/companies/{company.id}/identifiers",
@@ -283,6 +285,7 @@ async def test_duplicate_company_copies_fields_and_children(client, db_session) 
     assert body["id"] != str(company.id)
     assert body["legal_name"] == "Acme Manufacturing SA"
     assert body["is_vendor"] is True
+    assert body["default_payment_terms"] == "net_45"
     assert body["is_active"] is True
     assert len(body["identifiers"]) == 1
     assert body["identifiers"][0]["id_value"] == "BE0123456749"
@@ -296,6 +299,67 @@ async def test_duplicate_company_copies_fields_and_children(client, db_session) 
     for key in ("id", "company_id"):
         del copied[key], original[key]
     assert copied == original
+
+
+async def test_company_default_payment_terms_create_update_clear_and_reject(
+    client, db_session
+) -> None:
+    await _login_admin(client, db_session)
+
+    # Omitting default_payment_terms leaves it null.
+    created_default = await client.post(
+        "/api/companies",
+        json={"legal_name": "Default Co", "country_of_registration": "BE"},
+    )
+    assert created_default.status_code == 201
+    assert created_default.json()["default_payment_terms"] is None
+
+    # Creating with a valid preset persists it.
+    created = await client.post(
+        "/api/companies",
+        json={
+            "legal_name": "Terms Co",
+            "country_of_registration": "BE",
+            "default_payment_terms": "net_30",
+        },
+    )
+    assert created.status_code == 201
+    company_id = created.json()["id"]
+    assert created.json()["default_payment_terms"] == "net_30"
+
+    # Updating to another preset, then clearing to null.
+    updated = await client.patch(
+        f"/api/companies/{company_id}",
+        json={
+            "legal_name": "Terms Co",
+            "country_of_registration": "BE",
+            "default_payment_terms": "eom_30",
+        },
+    )
+    assert updated.status_code == 200
+    assert updated.json()["default_payment_terms"] == "eom_30"
+
+    cleared = await client.patch(
+        f"/api/companies/{company_id}",
+        json={
+            "legal_name": "Terms Co",
+            "country_of_registration": "BE",
+            "default_payment_terms": None,
+        },
+    )
+    assert cleared.status_code == 200
+    assert cleared.json()["default_payment_terms"] is None
+
+    # Unknown preset is rejected with 422.
+    invalid = await client.post(
+        "/api/companies",
+        json={
+            "legal_name": "Bad Terms Co",
+            "country_of_registration": "BE",
+            "default_payment_terms": "net_46",
+        },
+    )
+    assert invalid.status_code == 422
 
 
 async def test_list_companies_excludes_inactive(client, db_session) -> None:

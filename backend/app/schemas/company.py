@@ -9,6 +9,7 @@ from app.models.company import (
     AddressType,
     IdentifierType,
     PaymentMeansCode,
+    PaymentTerms,
 )
 
 SCHEME_ID_REQUIRED_TYPES = {"legal_registration", "peppol_participant"}
@@ -60,6 +61,7 @@ class CompanyWrite(BaseModel):
     trading_name: str | None = Field(default=None, max_length=_TEXT_MAX)
     legal_form: str | None = Field(default=None, max_length=_LEGAL_FORM_MAX)
     country_of_registration: str
+    default_payment_terms: PaymentTerms | None = None
 
     @model_validator(mode="after")
     def check_legal_name_and_country(self) -> CompanyWrite:
@@ -258,6 +260,7 @@ class CompanyDetail(BaseModel):
     trading_name: str | None
     legal_form: str | None
     country_of_registration: str
+    default_payment_terms: PaymentTerms | None
     is_active: bool
     created_at: datetime
     updated_at: datetime

@@ -7,6 +7,20 @@ export type PaymentMeansCode = "30" | "42" | "58";
 
 export type AccountScheme = "iban" | "other";
 
+export type PaymentTerms =
+  | "due_on_receipt"
+  | "net_7"
+  | "net_15"
+  | "net_30"
+  | "net_45"
+  | "net_60"
+  | "net_90"
+  | "eom"
+  | "eom_15"
+  | "eom_30"
+  | "eom_60"
+  | "eom_90";
+
 // Single source of truth for value -> display label: raw enum values are never
 // shown to the user; every table/select that renders one of these must go
 // through this map.
@@ -36,6 +50,25 @@ export const ACCOUNT_SCHEME_LABELS: Record<AccountScheme, string> = {
   iban: "IBAN",
   other: "Other",
 };
+
+export const PAYMENT_TERMS_LABELS: Record<PaymentTerms, string> = {
+  due_on_receipt: "Due on Receipt",
+  net_7: "Net 7",
+  net_15: "Net 15",
+  net_30: "Net 30",
+  net_45: "Net 45",
+  net_60: "Net 60",
+  net_90: "Net 90",
+  eom: "End of Month",
+  eom_15: "End of Month + 15",
+  eom_30: "End of Month + 30",
+  eom_60: "End of Month + 60",
+  eom_90: "End of Month + 90",
+};
+
+export const PAYMENT_TERMS: PaymentTerms[] = Object.keys(
+  PAYMENT_TERMS_LABELS,
+) as PaymentTerms[];
 
 export interface PartyIdentifier {
   id: string;
@@ -144,6 +177,7 @@ export interface CompanyDetail {
   trading_name: string | null;
   legal_form: string | null;
   country_of_registration: string;
+  default_payment_terms: PaymentTerms | null;
   is_active: boolean;
   created_at: string;
   updated_at: string;
@@ -158,4 +192,5 @@ export interface CompanyInput {
   trading_name?: string | null;
   legal_form?: string | null;
   country_of_registration: string;
+  default_payment_terms?: PaymentTerms | null;
 }

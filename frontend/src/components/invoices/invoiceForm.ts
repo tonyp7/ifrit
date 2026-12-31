@@ -1,8 +1,14 @@
 import { z } from "zod";
 
-import { addressToFields, type PartyFormValues } from "@/lib/invoiceParties";
-import { payeeFormFromInvoice, toInvoicePayee } from "@/lib/invoicePayee";
+import { addressToFields, partyFromCompany, type PartyFormValues } from "@/lib/invoiceParties";
 import {
+  payeeFormFromAccount,
+  payeeFormFromInvoice,
+  preselectPayee,
+  toInvoicePayee,
+} from "@/lib/invoicePayee";
+import {
+  prefillReferences,
   rowsFromInvoice,
   toInvoiceReferences,
   type InvoiceReferenceRow,
@@ -19,6 +25,7 @@ import {
 } from "@/lib/payeeAccounts";
 import {
   PAYMENT_TERMS,
+  type BillingContext,
   type GeneratedLine,
   type InvoiceDetail,
   type InvoiceInput,
@@ -87,6 +94,28 @@ export const BLANK_INVOICE_FORM: InvoiceFormValues = {
   lines: [],
   taxes: [],
 };
+
+/** The fields a project fills in when it is chosen: parties, payment terms, payee, references
+ * and the service lines to bill, all from the billing context. */
+export function prefillFromProject(context: BillingContext): Partial<InvoiceFormValues> {
+  const account = preselectPayee(context.payee_accounts, context.currency_code);
+  return {
+    project_id: context.id,
+    bill_from: partyFromCompany(context.vendor, "bill_from"),
+    bill_to: partyFromCompany(context.client, "bill_to"),
+    payment_terms: context.client?.default_payment_terms ?? null,
+    due_date: null,
+    payee: account ? payeeFormFromAccount(account) : null,
+    references: prefillReferences(context.references),
+    service_line_ids: context.service_lines.map((line) => line.id),
+    lines: [],
+    // A Fixed Price invoice bills milestones, not a stretch of time, and the server stores no
+    // period for it: drop one the form still holds from a Time & Material project.
+    ...(context.project_type === "fixed_price"
+      ? { period_start: null, period_end: null }
+      : {}),
+  };
+}
 
 export function blankLine(): InvoiceLineFormValues {
   return { key: newLineKey(), description: "", quantity: "", uom: "hours", unit_price: "" };

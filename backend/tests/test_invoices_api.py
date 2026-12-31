@@ -189,8 +189,10 @@ async def test_billing_context(client, db_session) -> None:
     body = (await client.get(f"{URL}/projects/{project.id}")).json()
 
     assert body["vendor"]["display_name"] == "Ifrit"
+    assert body["vendor"]["default_payment_terms"] is None
     assert body["vendor"]["addresses"][0]["address_type"] == "registered"
     assert body["client"]["display_name"] == "ACME Corp"
+    assert body["client"]["default_payment_terms"] is None
     assert body["payee_accounts"][0]["account_identifier"] == "BE71096123456769"
     assert [line["name"] for line in body["service_lines"]] == ["Active"]
     assert body["references"] == [
@@ -198,6 +200,22 @@ async def test_billing_context(client, db_session) -> None:
     ]
     assert body["currency_minor_unit"] == 2
     assert body["milestones"] == []
+
+
+async def test_billing_context_includes_client_default_payment_terms(
+    client, db_session
+) -> None:
+    await login(client, db_session)
+    await ensure_currency(db_session, "EUR")
+    client_company = await create_company(db_session, legal_name="Net 30 Client")
+    client_company.default_payment_terms = "net_30"
+    await db_session.commit()
+    project = await make_project(db_session, client=client_company)
+
+    body = (await client.get(f"{URL}/projects/{project.id}")).json()
+
+    assert body["client"]["default_payment_terms"] == "net_30"
+    assert body["vendor"]["default_payment_terms"] is None
 
 
 async def test_billing_context_lists_accounts_that_share_an_identifier(

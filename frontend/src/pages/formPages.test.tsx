@@ -5,6 +5,7 @@ import { useEffect, useState, type ReactElement } from "react";
 import { MemoryRouter, Route, Routes, useNavigate } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { PAYMENT_TERMS, PAYMENT_TERMS_LABELS } from "@/types/company";
 import { ApiError } from "@/api/client";
 import { CompanyFormPage } from "@/pages/CompanyFormPage";
 import { ProjectFormPage } from "@/pages/ProjectFormPage";
@@ -12,6 +13,7 @@ import { UserFormPage } from "@/pages/UserFormPage";
 
 const api = vi.hoisted(() => ({
   getCompany: vi.fn(),
+  updateCompany: vi.fn(),
   getProject: vi.fn(),
   getUser: vi.fn(),
   listCompanies: vi.fn(),
@@ -22,7 +24,7 @@ const api = vi.hoisted(() => ({
 vi.mock("@/api/companies", () => ({
   getCompany: api.getCompany,
   createCompany: vi.fn(),
-  updateCompany: vi.fn(),
+  updateCompany: api.updateCompany,
   listCompanies: api.listCompanies,
 }));
 vi.mock("@/api/projects", () => ({
@@ -106,6 +108,7 @@ const company = (id: string, name: string) => ({
   trading_name: null,
   legal_form: null,
   country_of_registration: "BE",
+  default_payment_terms: null,
   identifiers: [],
   addresses: [],
   payee_accounts: [],
@@ -369,6 +372,58 @@ describe("ProjectFormPage company fields", () => {
     expect(api.updateProject).toHaveBeenCalledWith(
       "p1",
       expect.objectContaining({ vendor_company_id: "v2" }),
+    );
+  });
+});
+
+describe("CompanyFormPage default payment terms", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  afterEach(() => {
+    cleanup();
+  });
+
+  it("renders all presets, saves a chosen preset, and clears it back to null", async () => {
+    const initial = { ...company("c1", "Acme SA"), default_payment_terms: "net_30" as const };
+    api.getCompany.mockResolvedValue(initial);
+    api.updateCompany.mockResolvedValue({ ...initial, default_payment_terms: "net_45" });
+
+    mount(
+      <CompanyFormPage />,
+      ["/configuration/companies/new", "/configuration/companies/:companyId"],
+      "/configuration/companies/c1",
+    );
+
+    const trigger = document.getElementById("default_payment_terms")!;
+    await waitFor(() => expect(trigger.textContent).toBe("Net 30"));
+
+    await userEvent.click(trigger);
+    const options = (await screen.findAllByRole("option")).map((el) => el.textContent);
+    expect(options).toEqual([
+      "No preset",
+      ...PAYMENT_TERMS.map((p) => PAYMENT_TERMS_LABELS[p]),
+    ]);
+
+    await userEvent.click(screen.getByRole("option", { name: "Net 45" }));
+    await userEvent.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() =>
+      expect(api.updateCompany).toHaveBeenCalledWith(
+        "c1",
+        expect.objectContaining({ default_payment_terms: "net_45" }),
+      ),
+    );
+
+    api.updateCompany.mockResolvedValue({ ...initial, default_payment_terms: null });
+    await userEvent.click(trigger);
+    await userEvent.click(await screen.findByRole("option", { name: "No preset" }));
+    await userEvent.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() =>
+      expect(api.updateCompany).toHaveBeenCalledWith(
+        "c1",
+        expect.objectContaining({ default_payment_terms: null }),
+      ),
     );
   });
 });

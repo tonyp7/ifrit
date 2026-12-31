@@ -256,3 +256,54 @@ test("a billing user prepares a draft from a project", async ({
     await expect(milestones).not.toContainText(/invoiced/i);
   });
 });
+
+test("pre-fill payment terms from the client company and update on project switch", async ({
+  page,
+  adminApi,
+  newAccount,
+  apiFor,
+}) => {
+  const manager = await newAccount(["manager"]);
+  const billing = await newAccount(["billing"]);
+  const managerApi = await apiFor(manager);
+  const managerId = await userId(managerApi);
+
+  const vendor = await createCompany(adminApi, {
+    vendor: true,
+    defaultPaymentTerms: "net_60",
+  });
+  const clientWithTerms = await createCompany(adminApi, {
+    defaultPaymentTerms: "net_30",
+  });
+  const clientWithoutTerms = await createCompany(adminApi, {
+    defaultPaymentTerms: null,
+  });
+  const projectWithTerms = await createProject(managerApi, {
+    client: clientWithTerms,
+    vendor,
+    managerIds: [managerId],
+    status: "active",
+  });
+  const projectWithoutTerms = await createProject(managerApi, {
+    client: clientWithoutTerms,
+    vendor,
+    managerIds: [managerId],
+    status: "active",
+  });
+
+  await signIn(page.request, billing);
+  await page.goto("/invoices/new");
+  const projectPicker = page.getByRole("combobox", { name: "Project" });
+  const terms = page.getByRole("combobox", { name: "Payment terms" });
+
+  await projectPicker.click();
+  await page.getByRole("option", { name: projectWithTerms.name }).click();
+  await expect(terms).toHaveText("Net 30");
+  await expect(page.getByText("Calculated when the invoice is issued.")).toBeVisible();
+
+  // Switching to a project whose client has no default clears payment terms (never uses vendor's Net 60).
+  await projectPicker.click();
+  await page.getByRole("option", { name: projectWithoutTerms.name }).click();
+  await expect(terms).toHaveText("No preset");
+  await expect(page.getByText("No due date", { exact: true })).toBeVisible();
+});

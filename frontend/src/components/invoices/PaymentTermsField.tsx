@@ -1,21 +1,12 @@
 import { useId } from "react";
 import { useTranslation } from "react-i18next";
 
+import { PaymentTermsSelect } from "@/components/PaymentTermsSelect";
 import { DueDatePicker } from "@/components/projects/DueDatePicker";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 import { formatDueDate } from "@/lib/billingMilestones";
 import { dueDateFor } from "@/lib/paymentTerms";
 import { toDayKey } from "@/lib/timesheetDates";
-import { PAYMENT_TERMS, PAYMENT_TERMS_LABELS, type PaymentTerms } from "@/types/invoice";
-
-// Radix Select has no empty value: "none" stands for no preset.
-const NONE = "none";
+import type { PaymentTerms } from "@/types/invoice";
 
 interface PaymentTermsFieldProps {
   paymentTerms: PaymentTerms | null;
@@ -41,28 +32,13 @@ export function PaymentTermsField({
     <fieldset className="flex flex-col gap-2 rounded-md border p-4">
       <legend className="px-1 text-sm font-medium">{t("Payment terms")}</legend>
       <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-        <Select
-          value={paymentTerms ?? NONE}
+        <PaymentTermsSelect
+          id={`${fieldId}-payment_terms`}
+          value={paymentTerms}
           disabled={disabled}
-          onValueChange={(value) =>
-            onChange({
-              paymentTerms: value === NONE ? null : (value as PaymentTerms),
-              dueDate: null,
-            })
-          }
-        >
-          <SelectTrigger id={`${fieldId}-payment_terms`} aria-label={t("Payment terms")}>
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value={NONE}>{t("No preset")}</SelectItem>
-            {PAYMENT_TERMS.map((preset) => (
-              <SelectItem key={preset} value={preset}>
-                {t(PAYMENT_TERMS_LABELS[preset])}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
+          ariaLabel={t("Payment terms")}
+          onChange={(next) => onChange({ paymentTerms: next, dueDate: null })}
+        />
         {disabled ? (
           <p className="text-sm">{dueDate ? formatDueDate(dueDate) : ""}</p>
         ) : (
