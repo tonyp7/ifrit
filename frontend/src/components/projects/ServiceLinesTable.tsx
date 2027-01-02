@@ -74,7 +74,7 @@ export function ServiceLinesTable({
   readOnly,
   minorUnit,
 }: ServiceLinesTableProps) {
-  const { t } = useTranslation(["projects", "common"]);
+  const { t } = useTranslation(["projects", "common", "timesheet"]);
   const [dialogState, setDialogState] = useState<{
     projectId: string;
     serviceLineId?: string;

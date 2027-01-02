@@ -132,71 +132,71 @@ export function PayeeAccountsTable({
                 </TableCell>
               </TableRow>
             ) : (
-              accounts.map((account) => (
-                <TableRow key={account.id} className="relative">
-                  <TableCell>
-                    <RowButton
-                      aria-label={`${t(PAYMENT_MEANS_LABELS[account.payment_means_code])}, ${account.account_identifier}`}
-                      onClick={() => openEdit(account)}
-                    >
-                      {t(PAYMENT_MEANS_LABELS[account.payment_means_code])}
-                    </RowButton>
-                  </TableCell>
-                  <TableCell className="whitespace-nowrap">
-                    {formatAccountIdentifier(
-                      account.account_scheme,
-                      account.account_identifier,
-                    )}
-                  </TableCell>
-                  <TableCell>{account.currency_code}</TableCell>
-                  <TableCell>{account.bank_name ?? account.bic ?? "—"}</TableCell>
-                  <TableCell>
-                    {account.is_primary
-                      ? t("Yes", { ns: "common" })
-                      : t("No", { ns: "common" })}
-                  </TableCell>
-                  <TableCell>
-                    <div className="relative z-10 flex justify-end">
-                      <DropdownMenu>
-                        <DropdownMenuTrigger asChild>
-                          <Button variant="ghost" size="sm" className="h-8 w-8 p-0">
-                            <MoreHorizontal className="h-4 w-4" aria-hidden="true" />
-                            <span className="sr-only">
-                              {t("Actions for {{name}}", {
-                                ns: "common",
-                                name: account.account_identifier,
-                              })}
-                            </span>
-                          </Button>
-                        </DropdownMenuTrigger>
-                        <DropdownMenuContent align="end">
-                          <DropdownMenuItem onClick={() => openEdit(account)}>
-                            {t("Edit", { ns: "common" })}
-                          </DropdownMenuItem>
-                          <DropdownMenuItem
-                            onClick={() =>
-                              companyId &&
-                              setDialogState({
-                                companyId,
-                                initialValues: toPayeeAccountFormValues(account),
-                              })
-                            }
-                          >
-                            {t("Duplicate", { ns: "common" })}
-                          </DropdownMenuItem>
-                          <DropdownMenuSeparator />
-                          <DropdownMenuItem
-                            className="text-destructive focus:text-destructive"
-                            onClick={() => setDeleteTarget(account)}
-                          >
-                            {t("Delete", { ns: "common" })}
-                          </DropdownMenuItem>
-                        </DropdownMenuContent>
-                      </DropdownMenu>
-                    </div>
-                  </TableCell>
-                </TableRow>
-              ))
+              accounts.map((account) => {
+                const accountLabel = `${t(PAYMENT_MEANS_LABELS[account.payment_means_code])}, ${account.account_identifier} (${account.currency_code})`;
+                return (
+                  <TableRow key={account.id} className="relative">
+                    <TableCell>
+                      <RowButton aria-label={accountLabel} onClick={() => openEdit(account)}>
+                        {t(PAYMENT_MEANS_LABELS[account.payment_means_code])}
+                      </RowButton>
+                    </TableCell>
+                    <TableCell className="whitespace-nowrap">
+                      {formatAccountIdentifier(
+                        account.account_scheme,
+                        account.account_identifier,
+                      )}
+                    </TableCell>
+                    <TableCell>{account.currency_code}</TableCell>
+                    <TableCell>{account.bank_name ?? account.bic ?? "—"}</TableCell>
+                    <TableCell>
+                      {account.is_primary
+                        ? t("Yes", { ns: "common" })
+                        : t("No", { ns: "common" })}
+                    </TableCell>
+                    <TableCell>
+                      <div className="relative z-10 flex justify-end">
+                        <DropdownMenu>
+                          <DropdownMenuTrigger asChild>
+                            <Button variant="ghost" size="sm" className="h-8 w-8 p-0">
+                              <MoreHorizontal className="h-4 w-4" aria-hidden="true" />
+                              <span className="sr-only">
+                                {t("Actions for {{name}}", {
+                                  ns: "common",
+                                  name: accountLabel,
+                                })}
+                              </span>
+                            </Button>
+                          </DropdownMenuTrigger>
+                          <DropdownMenuContent align="end">
+                            <DropdownMenuItem onClick={() => openEdit(account)}>
+                              {t("Edit", { ns: "common" })}
+                            </DropdownMenuItem>
+                            <DropdownMenuItem
+                              onClick={() =>
+                                companyId &&
+                                setDialogState({
+                                  companyId,
+                                  initialValues: toPayeeAccountFormValues(account),
+                                })
+                              }
+                            >
+                              {t("Duplicate", { ns: "common" })}
+                            </DropdownMenuItem>
+                            <DropdownMenuSeparator />
+                            <DropdownMenuItem
+                              className="text-destructive focus:text-destructive"
+                              onClick={() => setDeleteTarget(account)}
+                            >
+                              {t("Delete", { ns: "common" })}
+                            </DropdownMenuItem>
+                          </DropdownMenuContent>
+                        </DropdownMenu>
+                      </div>
+                    </TableCell>
+                  </TableRow>
+                );
+              })
             )}
           </TableBody>
         </Table>

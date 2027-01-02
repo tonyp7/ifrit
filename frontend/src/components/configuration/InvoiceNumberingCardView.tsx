@@ -145,8 +145,7 @@ export function InvoiceNumberingCardView({
   nextError,
 }: InvoiceNumberingCardViewProps) {
   const { t } = useTranslation(["configuration"]);
-  const cardId = useId();
-  const fieldId = useId();
+  const id = useId();
   const [sequenceOpen, setSequenceOpen] = useState(false);
   const unavailable = loading || loadFailed || saved === null;
   const disabled = unavailable || busy !== null;
@@ -171,9 +170,9 @@ export function InvoiceNumberingCardView({
 
   return (
     // A named group: this card and its neighbour both have a "Reset to default".
-    <Card role="group" aria-labelledby={`${cardId}-title`}>
+    <Card role="group" aria-labelledby={`${id}-title`}>
       <CardHeader>
-        <CardTitle id={`${cardId}-title`} className="text-lg font-medium">
+        <CardTitle id={`${id}-title`} className="text-lg font-medium">
           {t("Invoice Numbering")}
         </CardTitle>
         <CardDescription>
@@ -194,12 +193,8 @@ export function InvoiceNumberingCardView({
           </Alert>
         )}
 
-        <div
-          className="flex flex-col gap-2"
-          role="group"
-          aria-labelledby={`${cardId}-presets`}
-        >
-          <span className="text-sm font-medium" id={`${cardId}-presets`}>
+        <div className="flex flex-col gap-2" role="group" aria-labelledby={`${id}-presets`}>
+          <span className="text-sm font-medium" id={`${id}-presets`}>
             {t("Presets")}
           </span>
           <div className="flex flex-wrap gap-2">
@@ -220,12 +215,8 @@ export function InvoiceNumberingCardView({
         </div>
 
         <TooltipProvider delayDuration={200}>
-          <div
-            className="flex flex-col gap-2"
-            role="group"
-            aria-labelledby={`${cardId}-tiles`}
-          >
-            <span className="text-sm font-medium" id={`${cardId}-tiles`}>
+          <div className="flex flex-col gap-2" role="group" aria-labelledby={`${id}-tiles`}>
+            <span className="text-sm font-medium" id={`${id}-tiles`}>
               {t("Tiles")}
             </span>
             <div className="flex flex-wrap items-center gap-2">
@@ -285,11 +276,11 @@ export function InvoiceNumberingCardView({
         </TooltipProvider>
 
         <div className="flex flex-col gap-2">
-          <span className="text-sm font-medium" id={`${fieldId}-format`}>
+          <span className="text-sm font-medium" id={`${id}-format`}>
             {t("Format")}
           </span>
           <FormatInput
-            labelId={`${fieldId}-format`}
+            labelId={`${id}-format`}
             editor={editor}
             dispatch={dispatch}
             disabled={disabled}
@@ -386,7 +377,7 @@ export function InvoiceNumberingCardView({
         </div>
 
         <div className="flex flex-col gap-2 border-t pt-4">
-          <Label htmlFor={`${fieldId}-next-number`}>{t("Next number")}</Label>
+          <Label htmlFor={`${id}-next-number`}>{t("Next number")}</Label>
           <p className="text-muted-foreground text-sm">
             {t(
               "The sequence value the next issued invoice receives, e.g. to continue from another system.",
@@ -394,7 +385,7 @@ export function InvoiceNumberingCardView({
           </p>
           <div className="flex flex-wrap items-start gap-2">
             <Input
-              id={`${fieldId}-next-number`}
+              id={`${id}-next-number`}
               type="number"
               inputMode="numeric"
               min={0}

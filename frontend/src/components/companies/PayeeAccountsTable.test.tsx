@@ -74,4 +74,21 @@ describe("PayeeAccountsTable", () => {
     expect(html).toContain("—");
     expect(html).not.toContain(">58<");
   });
+
+  it("gives distinct row and action names when accounts share an identifier", () => {
+    const html = render([
+      account({ id: "a", payment_means_code: "58", currency_code: "EUR" }),
+      account({ id: "b", payment_means_code: "30", currency_code: "EUR", is_primary: false }),
+      account({ id: "c", payment_means_code: "58", currency_code: "USD", is_primary: false }),
+    ]);
+
+    for (const label of [
+      "SEPA credit transfer, BE71096123456769 (EUR)",
+      "Wire transfer, BE71096123456769 (EUR)",
+      "SEPA credit transfer, BE71096123456769 (USD)",
+    ]) {
+      expect(html).toContain(`aria-label="${label}"`);
+      expect(html).toContain(`Actions for ${label}`);
+    }
+  });
 });
