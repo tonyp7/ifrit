@@ -165,6 +165,7 @@ test("set, duplicate and clear default payment terms on a company", async ({ pag
   // Reopen via list, duplicate, and verify the copy keeps Net 30.
   await page.getByRole("button", { name: "Close" }).click();
   await page.getByRole("textbox", { name: "Search by legal or trading name…" }).fill(suffix);
+  await expect(page.getByText("1 company", { exact: true })).toBeVisible();
   const row = page.getByRole("row").filter({ hasText: legalName });
   await expect(row).toHaveCount(1);
   await row.getByRole("button", { name: "Actions" }).click();
